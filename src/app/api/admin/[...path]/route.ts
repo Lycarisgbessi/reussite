@@ -1846,7 +1846,7 @@ async function handleTeamCreate(ctx: Ctx) {
 }
 
 async function handleTeamUpdate(ctx: Ctx) {
-  const id = ctx.seg[2];
+  const id = ctx.seg[1]; // /:id — 2 segments (root + id)
   const existing = await db.teamMember.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, 'Membre introuvable.');
   const body = await readBody<Record<string, unknown>>(ctx.req);
@@ -1866,13 +1866,14 @@ async function handleTeamUpdate(ctx: Ctx) {
 }
 
 async function handleTeamDelete(ctx: Ctx) {
-  const id = ctx.seg[2];
+  const id = ctx.seg[1]; // /:id — 2 segments (root + id)
   const existing = await db.teamMember.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, 'Membre introuvable.');
   await db.teamMember.delete({ where: { id } });
   logAudit(ctx.user.id, ctx.user.name, 'TEAM_DELETE', `Membre « ${existing.name} » supprimé`);
   return ok({ ok: true });
 }
+
 
 // ═══════════════════════════════════════════════════════════════
 // PARTENAIRES (mur de logos « Ils nous font confiance »)
@@ -1902,7 +1903,7 @@ async function handlePartnerCreate(ctx: Ctx) {
 }
 
 async function handlePartnerUpdate(ctx: Ctx) {
-  const id = ctx.seg[2];
+  const id = ctx.seg[1]; // /:id — 2 segments (root + id)
   const existing = await db.partner.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, 'Partenaire introuvable.');
   const body = await readBody<Record<string, unknown>>(ctx.req);
@@ -1919,7 +1920,7 @@ async function handlePartnerUpdate(ctx: Ctx) {
 }
 
 async function handlePartnerDelete(ctx: Ctx) {
-  const id = ctx.seg[2];
+  const id = ctx.seg[1]; // /:id — 2 segments (root + id)
   const existing = await db.partner.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, 'Partenaire introuvable.');
   await db.partner.delete({ where: { id } });
