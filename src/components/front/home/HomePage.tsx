@@ -330,7 +330,7 @@ export function HomePage() {
         {/* ── Partenaires : bandeau défilant ultra propre (logo + nom) ── */}
         {data.partners.length > 0 ? (
           <Reveal className="mt-12">
-            <section aria-label={t('home.partnersTitle')}>
+            <section id="partenaires" aria-label={t('home.partnersTitle')} className="scroll-mt-20">
               <SectionTitle
                 eyebrow={t('home.partnersEyebrow')}
                 title={settings?.partnersTitle || t('home.partnersTitle')}

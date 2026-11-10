@@ -272,6 +272,39 @@ export function Header() {  const bootstrap = useMagazineStore((s) => s.bootstra
                   >
                     {t('nav.home')}
                   </a>
+                  <p className="mt-2 px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                    Le magazine
+                  </p>
+                  <a
+                    href="#/page/a-propos"
+                    className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary"
+                  >
+                    À propos
+                  </a>
+                  <a
+                    href="#/equipe"
+                    className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary"
+                  >
+                    Notre équipe
+                  </a>
+                  <a
+                    href="#/"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setMobileMenuOpen(false);
+                      window.location.hash = '#/';
+                      // Retour accueil puis défilement vers les partenaires
+                      setTimeout(() => {
+                        document.getElementById('partenaires')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }, 350);
+                    }}
+                    className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary"
+                  >
+                    Nos partenaires
+                  </a>
+                  <p className="mt-2 px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                    Rubriques
+                  </p>
                   {roots.map((cat) =>
                     cat.children && cat.children.length > 0 ? (
                       <Accordion key={cat.id} type="single" collapsible>
