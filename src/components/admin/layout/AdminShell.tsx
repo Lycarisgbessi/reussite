@@ -32,7 +32,7 @@ import {
   LayoutDashboard, BarChart3, FileText, FolderTree, FileStack, Images,
   MonitorPlay, Mic, Home, ListTree, MessageSquare, Mail, Megaphone,
   Users, Settings, ScrollText, Mountain, ExternalLink, Sun, Moon,
-  LogOut, KeyRound, Menu, Loader2, Newspaper, ShoppingBag, UsersRound} from 'lucide-react';
+  LogOut, KeyRound, Menu, Loader2, Newspaper, ShoppingBag, UsersRound, Handshake} from 'lucide-react';
 
 // ─── Navigation (groupes, icônes, sections) ────────────────────
 interface NavItem { key: string; label: string; icon: React.ElementType; badge?: 'commentsPending' | 'drafts' }
@@ -53,6 +53,7 @@ const NAV_GROUPS: NavGroup[] = [
       { key: 'categories', label: 'Catégories', icon: FolderTree },
       { key: 'pages', label: 'Pages', icon: FileStack },
       { key: 'team', label: 'Équipe', icon: UsersRound },
+      { key: 'partners', label: 'Partenaires', icon: Handshake },
       { key: 'media', label: 'Médias', icon: Images },
     ],
   },

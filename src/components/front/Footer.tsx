@@ -342,12 +342,10 @@ function FooterPartners({ fallbackEntries }: {
 
   React.useEffect(() => {
     publicApi
-      .adMany('NATIVE', undefined, 8)
+      .partners()
       .then((res) => {
-        const list = (res.banners || [])
-          .filter((b) => b.advertiser)
-          .map((b) => ({ name: b.advertiser, url: b.targetUrl || undefined, logo: b.imageUrl || undefined }));
-        setPartners(list.length > 0 ? list : []);
+        const list = res.partners.map((p) => ({ name: p.name, url: p.url || undefined, logo: p.logoUrl || undefined }));
+        setPartners(list);
       })
       .catch(() => {});
   }, []);

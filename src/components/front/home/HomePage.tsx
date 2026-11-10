@@ -6,7 +6,7 @@
 // CTA newsletter. Chargement paginé « Plus d'articles ».
 // ═══════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useState } from 'react';
-import { Clock3, Headphones, Loader2, Mail, Play, Users , ChevronRight , Mic } from 'lucide-react';
+import { Clock3, Headphones, Loader2, Mail, Play, Users , ChevronRight , Mic, Handshake } from 'lucide-react';
 import { publicApi } from '@/lib/api';
 import { useMagazineStore } from '@/lib/store';
 import { useToast } from '@/hooks/use-toast';
@@ -327,18 +327,8 @@ export function HomePage() {
           </Reveal>
         ) : null}
 
-        {/* ── Partenaires : bandeau défilant ultra propre (logo + nom) ── */}
-        {data.partners.length > 0 ? (
-          <Reveal className="mt-12">
-            <section id="partenaires" aria-label={t('home.partnersTitle')} className="scroll-mt-20">
-              <SectionTitle
-                eyebrow={t('home.partnersEyebrow')}
-                title={settings?.partnersTitle || t('home.partnersTitle')}
-              />
-              <PartnerMarquee partners={data.partners} />
-            </section>
-          </Reveal>
-        ) : null}
+        {/* ── « Ils nous font confiance » : mur de logos premium ── */}
+        <TrustPartners nativeFallback={data.partners} />
 
         {/* ── CTA newsletter ────────────────────────────────────── */}
         <Reveal className="mt-12">
@@ -351,69 +341,107 @@ export function HomePage() {
 
 
 
-// ─── Partenaires : bandeau défilant (logo + nom), boucle continue ───
-function PartnerMarquee({ partners }: {
-  partners: { id: string; imageUrl: string; htmlCode: string; targetUrl: string; advertiser: string }[];
+// ─── Mur de partenaires « Ils nous font confiance » (fond noir,
+//     logos blancs au défilement, couleur au survol) — alimenté par
+//     le dashboard (section Partenaires), repli sur les campagnes
+//     publicitaires NATIVE si aucun partenaire configuré. ───────────
+function TrustPartners({ nativeFallback }: {
+  nativeFallback: { id: string; imageUrl: string; htmlCode: string; targetUrl: string; advertiser: string }[];
 }) {
   const { t } = useI18n();
-  // Liste doublée pour une boucle parfaitement continue
-  const items = [...partners.slice(0, 8), ...partners.slice(0, 8)];
+  const [partners, setPartners] = useState<{ id: string; name: string; logoUrl: string; url: string; description: string }[]>([]);
+  const [useFallback, setUseFallback] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    publicApi
+      .partners()
+      .then((res) => {
+        if (cancelled) return;
+        if (res.partners.length > 0) setPartners(res.partners);
+        else setUseFallback(true);
+      })
+      .catch(() => { if (!cancelled) setUseFallback(true); });
+    return () => { cancelled = true; };
+  }, []);
+
+  const items = useFallback
+    ? nativeFallback.map((c) => ({ id: c.id, name: c.advertiser || 'Partenaire', logoUrl: c.imageUrl, url: c.targetUrl, description: '' }))
+    : partners;
+  if (items.length === 0) return null;
+
+  // Défilement lent et majestueux : liste doublée pour la boucle
+  const doubled = [...items, ...items];
 
   return (
-    <div
-      className="group relative -mx-4 overflow-hidden py-2"
-      role="region"
-      aria-label="Nos partenaires"
-    >
-      {/* Fondu latéral pour une sortie/entrée douce */}
-      <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-background to-transparent" aria-hidden="true" />
-      <span className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-background to-transparent" aria-hidden="true" />
+    <section id="partenaires" aria-label="Nos partenaires" className="relative -mx-4 mt-12 overflow-hidden bg-neutral-950 py-12 text-white sm:py-14">
+      {/* Halo rouge discret */}
+      <span className="pointer-events-none absolute -top-24 left-1/2 h-48 w-[36rem] -translate-x-1/2 rounded-full bg-primary/15 blur-3xl" aria-hidden="true" />
+      <span className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-transparent via-primary/60 to-transparent" aria-hidden="true" />
 
-      <div
-        className="flex w-max gap-5 pr-5 partner-marquee group-hover:[animation-play-state:paused]"
-        style={{ animationDuration: `${Math.max(18, partners.length * 7)}s` }}
-      >
-        {items.map((p, i) => (
+      <div className="mx-auto max-w-7xl px-4">
+        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p className="eyebrow text-brand-bright">Partenariats</p>
+            <h2 className="mt-1 font-editorial text-2xl font-bold text-white sm:text-3xl">
+              Ils nous font <span className="text-primary">confiance</span>
+            </h2>
+            <p className="mt-2 max-w-lg text-sm text-neutral-400">
+              Institutions, entreprises et organisations qui accompagnent Réussite Magazine et ses lecteurs.
+            </p>
+          </div>
           <a
-            key={`${p.id}-${i}`}
-            href={p.targetUrl || '#'}
-            target="_blank"
-            rel="sponsored noopener noreferrer"
-            onClick={() => publicApi.adClick(p.id).catch(() => {})}
-            className="group flex h-28 w-64 shrink-0 items-center gap-4 rounded-xl border-2 border-border/60 bg-card px-5 shadow-md transition-all duration-300 hover:-translate-y-1.5 hover:border-primary/50 hover:shadow-xl hover:shadow-primary/15"
-            aria-label={`${t('home.partner')} ${p.advertiser || ''}`}
+            href="#/contact"
+            className="group inline-flex items-center gap-2 rounded-full border border-white/15 px-4 py-2 text-xs font-bold uppercase tracking-wide text-white/80 transition-all hover:border-primary hover:bg-primary hover:text-white"
           >
-            {p.imageUrl ? (
-              <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-secondary/70 p-1 grayscale transition-all duration-300 group-hover:grayscale-0">
-                <img
-                  src={p.imageUrl}
-                  alt={p.advertiser || 'Partenaire'}
-                  className="max-h-12 max-w-12 object-contain"
-                  loading="lazy"
-                />
-              </span>
-            ) : p.htmlCode ? (
-              <span
-                className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-secondary/70 p-1 grayscale transition-all duration-300 group-hover:grayscale-0 [&_img]:max-h-12 [&_img]:max-w-12 [&_img]:object-contain"
-                dangerouslySetInnerHTML={{ __html: p.htmlCode }}
+            Devenir partenaire
+            <Handshake className="size-3.5 transition-transform group-hover:-rotate-12" aria-hidden="true" />
+          </a>
+        </div>
+      </div>
+
+      {/* Défilé de logos — blancs, couleur au survol */}
+      <div className="group relative" role="region" aria-label="Logos des partenaires">
+        <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-neutral-950 to-transparent" aria-hidden="true" />
+        <span className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-neutral-950 to-transparent" aria-hidden="true" />
+        <div
+          className="flex w-max items-center gap-14 px-8 partner-marquee group-hover:[animation-play-state:paused]"
+          style={{ animationDuration: `${Math.max(24, items.length * 8)}s` }}
+        >
+          {doubled.map((p, i) => {
+            const logo = p.logoUrl ? (
+              <img
+                src={p.logoUrl}
+                alt={p.name}
+                title={p.description || p.name}
+                className="h-12 w-auto max-w-[10rem] object-contain brightness-0 invert transition-all duration-500 hover:brightness-100 hover:invert-0 sm:h-14"
+                loading="lazy"
               />
             ) : (
-              <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-primary/10 font-editorial text-xl font-bold text-primary" aria-hidden="true">
-                {(p.advertiser || 'P').trim().charAt(0).toUpperCase()}
+              <span className="font-editorial text-xl font-bold text-neutral-400 transition-colors hover:text-white">
+                {p.name}
               </span>
-            )}
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold leading-tight">
-                {p.advertiser || 'Partenaire'}
+            );
+            return p.url && p.url !== '#' ? (
+              <a
+                key={`${p.id}-${i}`}
+                href={p.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex shrink-0 items-center justify-center px-2 transition-transform duration-300 hover:-translate-y-1"
+                aria-label={p.name}
+              >
+                {logo}
+              </a>
+            ) : (
+              <span key={`${p.id}-${i}`} className="flex shrink-0 items-center justify-center px-2 transition-transform duration-300 hover:-translate-y-1" title={p.description || p.name}>
+                {logo}
               </span>
-              <span className="mt-0.5 block text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                {t('ads.sponsored')}
-              </span>
-            </span>
-          </a>
-        ))}
+            );
+          })}
+        </div>
       </div>
-    </div>
+    </section>
   );
 }
 

@@ -1875,6 +1875,59 @@ async function handleTeamDelete(ctx: Ctx) {
 }
 
 // ═══════════════════════════════════════════════════════════════
+// PARTENAIRES (mur de logos « Ils nous font confiance »)
+// ═══════════════════════════════════════════════════════════════
+
+async function handlePartnersList() {
+  const rows = await db.partner.findMany({ orderBy: [{ order: 'asc' }, { createdAt: 'asc' }] });
+  return ok({ partners: rows });
+}
+
+async function handlePartnerCreate(ctx: Ctx) {
+  const body = await readBody<Record<string, unknown>>(ctx.req);
+  const name = String(body.name ?? '').trim();
+  if (!name) throw new HttpError(400, 'Le nom du partenaire est obligatoire.');
+  const created = await db.partner.create({
+    data: {
+      name,
+      logoUrl: String(body.logoUrl ?? ''),
+      url: String(body.url ?? ''),
+      description: String(body.description ?? ''),
+      order: Math.trunc(toNumberOr(body.order, 0)),
+      active: toBool(body.active, true),
+    },
+  });
+  logAudit(ctx.user.id, ctx.user.name, 'PARTNER_CREATE', `Partenaire « ${created.name} » ajouté`);
+  return ok({ partner: created });
+}
+
+async function handlePartnerUpdate(ctx: Ctx) {
+  const id = ctx.seg[2];
+  const existing = await db.partner.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, 'Partenaire introuvable.');
+  const body = await readBody<Record<string, unknown>>(ctx.req);
+  const data: Prisma.PartnerUpdateInput = {};
+  if (body.name !== undefined) data.name = String(body.name).trim() || existing.name;
+  if (body.logoUrl !== undefined) data.logoUrl = String(body.logoUrl);
+  if (body.url !== undefined) data.url = String(body.url);
+  if (body.description !== undefined) data.description = String(body.description);
+  if (body.order !== undefined) data.order = Math.trunc(toNumberOr(body.order, existing.order));
+  if (body.active !== undefined) data.active = toBool(body.active, true);
+  const updated = await db.partner.update({ where: { id }, data });
+  logAudit(ctx.user.id, ctx.user.name, 'PARTNER_UPDATE', `Partenaire « ${updated.name} » modifié`);
+  return ok({ partner: updated });
+}
+
+async function handlePartnerDelete(ctx: Ctx) {
+  const id = ctx.seg[2];
+  const existing = await db.partner.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, 'Partenaire introuvable.');
+  await db.partner.delete({ where: { id } });
+  logAudit(ctx.user.id, ctx.user.name, 'PARTNER_DELETE', `Partenaire « ${existing.name} » supprimé`);
+  return ok({ ok: true });
+}
+
+// ═══════════════════════════════════════════════════════════════
 // BOUTIQUE (numéros, formules d'abonnement, commandes)
 // ═══════════════════════════════════════════════════════════════
 
@@ -2305,6 +2358,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ path?: stri
         return handleTranslationsGet(c);
       case 'pages':
         return handlePagesList();
+      case 'partners':
+        return handlePartnersList();
       case 'team':
         return handleTeamList();
       case 'shop':
@@ -2373,6 +2428,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ path?: str
         throw new HttpError(404, 'Ressource introuvable.');
       case 'pages':
         if (!second) return handlePageCreate(c);
+        throw new HttpError(404, 'Ressource introuvable.');
+      case 'partners':
+        if (!second) return handlePartnerCreate(c);
         throw new HttpError(404, 'Ressource introuvable.');
       case 'team':
         if (!second) return handleTeamCreate(c);
@@ -2449,6 +2507,9 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ path?: stri
       case 'pages':
         if (second) return handlePageUpdate(c);
         throw new HttpError(404, 'Ressource introuvable.');
+      case 'partners':
+        if (second) return handlePartnerUpdate(c);
+        throw new HttpError(404, 'Ressource introuvable.');
       case 'team':
         if (second) return handleTeamUpdate(c);
         throw new HttpError(404, 'Ressource introuvable.');
@@ -2511,6 +2572,9 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ path?: s
         throw new HttpError(404, 'Ressource introuvable.');
       case 'pages':
         if (second) return handlePageDelete(c);
+        throw new HttpError(404, 'Ressource introuvable.');
+      case 'partners':
+        if (second) return handlePartnerDelete(c);
         throw new HttpError(404, 'Ressource introuvable.');
       case 'team':
         if (second) return handleTeamDelete(c);

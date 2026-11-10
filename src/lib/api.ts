@@ -143,6 +143,7 @@ export const publicApi = {
   shop: () => request<{ issues: ShopIssue[]; plans: ShopPlan[] }>('/api/public/shop'),
   page: (slug: string) => request<{ page: { id: string; slug: string; title: string; content: string; bannerUrl: string; updatedAt: string } }>(`/api/public/pages/${encodeURIComponent(slug)}`),
   team: () => request<{ team: { id: string; name: string; role: string; bio: string; photoUrl: string; twitter: string; linkedin: string; email: string }[] }>('/api/public/team'),
+  partners: () => request<{ partners: { id: string; name: string; logoUrl: string; url: string; description: string }[] }>('/api/public/partners'),
   shopIssue: (idOrSlug: string) => request<{ issue: ShopIssue }>(`/api/public/shop/issues/${encodeURIComponent(idOrSlug)}`),
   createOrder: (data: {
     type: 'SINGLE' | 'SUBSCRIPTION'; issueId?: string; planId?: string; variant?: 'DIGITAL' | 'PRINT';
@@ -371,6 +372,12 @@ export const adminApi = {
   updateTeamMember: (id: string, data: Record<string, unknown>) =>
     request<{ member: unknown }>(`/api/admin/team/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteTeamMember: (id: string) => request<{ ok: boolean }>(`/api/admin/team/${id}`, { method: 'DELETE' }),
+  partnersAdmin: () => request<{ partners: { id: string; name: string; logoUrl: string; url: string; description: string; order: number; active: boolean }[] }>('/api/admin/partners'),
+  createPartner: (data: Record<string, unknown>) =>
+    request<{ partner: { id: string } }>('/api/admin/partners', { method: 'POST', body: JSON.stringify(data) }),
+  updatePartner: (id: string, data: Record<string, unknown>) =>
+    request<{ partner: unknown }>(`/api/admin/partners/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deletePartner: (id: string) => request<{ ok: boolean }>(`/api/admin/partners/${id}`, { method: 'DELETE' }),
   shopCreateIssue: (data: Record<string, unknown>) => request<{ issue: import('./shopTypes').AdminIssue }>('/api/admin/shop/issues', { method: 'POST', body: JSON.stringify(data) }),
   shopUpdateIssue: (id: string, data: Record<string, unknown>) => request<{ issue: import('./shopTypes').AdminIssue }>(`/api/admin/shop/issues/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   shopDeleteIssue: (id: string) => request<{ ok: boolean }>(`/api/admin/shop/issues/${id}`, { method: 'DELETE' }),

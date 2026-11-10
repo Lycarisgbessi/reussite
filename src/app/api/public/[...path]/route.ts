@@ -712,6 +712,16 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ path?: stri
         return ok({ pages });
       }
 
+      // GET /partners — le mur de partenaires
+      case 'partners': {
+        const rows = await db.partner.findMany({
+          where: { active: true },
+          orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+          select: { id: true, name: true, logoUrl: true, url: true, description: true },
+        });
+        return ok({ partners: rows });
+      }
+
       // GET /team — l'équipe du magazine
       case 'team': {
         const members = await db.teamMember.findMany({

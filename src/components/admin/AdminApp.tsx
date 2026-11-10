@@ -23,6 +23,7 @@ import { NewsletterAdmin } from './sections/NewsletterAdmin';
 import { CommentsAdmin } from './sections/CommentsAdmin';
 import { PagesAdmin } from './sections/PagesAdmin';
 import { TeamAdmin } from './sections/TeamAdmin';
+import { PartnerAdmin } from './sections/PartnerAdmin';
 import { MenusAdmin } from './sections/MenusAdmin';
 import { UsersAdmin } from './sections/UsersAdmin';
 import { SettingsAdmin } from './sections/SettingsAdmin';
@@ -36,7 +37,7 @@ import { Card, CardContent } from '@/components/ui/card';
 const ROLE_SECTIONS: Record<AdminRole, string[]> = {
   ADMIN: ['*'],
   EDITOR_IN_CHIEF: [
-    'overview', 'analytics', 'articles', 'editor', 'categories', 'pages', 'team',
+    'overview', 'analytics', 'articles', 'editor', 'categories', 'pages', 'team', 'partners',
     'media', 'videos', 'podcasts', 'homepage', 'menus', 'comments',
   ],
   WRITER: ['overview', 'articles', 'editor', 'media'],
@@ -60,6 +61,7 @@ export const SECTION_TITLES: Record<string, string> = {
   categories: 'Catégories',
   pages: 'Pages statiques',
   team: 'Équipe',
+  partners: 'Partenaires',
   media: 'Médiathèque',
   videos: 'Vidéos',
   podcasts: 'Podcasts',
@@ -138,6 +140,7 @@ export default function AdminApp() {
       case 'categories': return <CategoriesAdmin />;
       case 'pages': return <PagesAdmin />;
       case 'team': return <TeamAdmin />;
+      case 'partners': return <PartnerAdmin />;
       case 'media': return <MediaAdmin />;
       case 'videos': return <VideosAdmin />;
       case 'magazine': return <MagazineAdmin />;
