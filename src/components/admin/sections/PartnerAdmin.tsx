@@ -45,7 +45,7 @@ export function PartnerAdmin() {
   const [editing, setEditing] = React.useState<Partner | null>(null);
   const [form, setForm] = React.useState({ ...EMPTY });
   const [toDelete, setToDelete] = React.useState<Partner | null>(null);
-  const photoInputRef = React.useRef<HTMLInputElement>(null);
+  const logoInputRef = React.useRef<HTMLInputElement>(null);
   const [uploadingPhoto, setUploadingPhoto] = React.useState(false);
 
   const handleErr = (e: unknown, fallback: string) => {
@@ -67,7 +67,7 @@ export function PartnerAdmin() {
   React.useEffect(() => { load(); }, [load]);
 
   const openCreate = () => { setEditing(null); setForm({ ...EMPTY, order: (partners?.length ?? 0) + 1 }); setDialog(true); };
-  const openEdit = (m: Member) => {
+  const openEdit = (m: Partner) => {
     setEditing(m);
     setForm({ name: m.name, logoUrl: m.logoUrl, url: m.url, description: m.description, order: m.order, active: m.active });
     setDialog(true);
@@ -93,7 +93,7 @@ export function PartnerAdmin() {
     }
   };
 
-  const move = async (m: Member, dir: -1 | 1) => {
+  const move = async (m: Partner, dir: -1 | 1) => {
     if (!partners) return;
     const idx = partners.findIndex((x) => x.id === m.id);
     const other = partners[idx + dir];
@@ -128,11 +128,11 @@ export function PartnerAdmin() {
         </div>
       </div>
 
-      {loading || team === null ? (
+      {loading || partners === null ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-28 w-full" />)}
         </div>
-      ) : team.length === 0 ? (
+      ) : partners.length === 0 ? (
         <div className="rounded-xl border border-dashed p-10 text-center">
           <Handshake className="mx-auto size-8 text-muted-foreground/40" />
           <p className="mt-2 font-editorial text-lg font-bold">Aucun partenaire pour l’instant</p>
@@ -140,7 +140,7 @@ export function PartnerAdmin() {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {team.map((m) => (
+          {partners.map((m) => (
             <div key={m.id} className={'flex gap-3 rounded-xl border p-3 ' + (m.active ? 'bg-card' : 'border-dashed opacity-60')}>
               {m.logoUrl ? (
                 <img src={m.logoUrl} alt="" className="size-16 shrink-0 rounded-lg border bg-secondary object-contain p-1" />
