@@ -433,3 +433,30 @@ model Order {
 
   @@index([status, createdAt])
 }
+
+// ─── Pages statiques (À propos…) & Équipe ──────────────────────
+model Page {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  title     String
+  content   String   @default("") // texte fluide (mêmes marqueurs que l'éditeur d'articles)
+  bannerUrl String   @default("")
+  published Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model TeamMember {
+  id        String   @id @default(cuid())
+  name      String
+  role      String   @default("")
+  bio       String   @default("")
+  photoUrl  String   @default("")
+  twitter   String   @default("")
+  linkedin  String   @default("")
+  email     String   @default("")
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

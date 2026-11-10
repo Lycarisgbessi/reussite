@@ -12,6 +12,8 @@ import type { ContentBlock, StaticPageItem } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { PageSkeleton } from '../mag/Skeletons';
 import { BlocksRenderer } from '../article/BlocksRenderer';
+import { fluentToBlocks } from '@/lib/admin/fluentContent';
+import { SmartImage } from '../mag/SmartImage';
 import { formatFrDate } from '../mag/helpers';
 
 export function StaticPageView({ slug }: { slug: string }) {
@@ -94,6 +96,12 @@ export function StaticPageView({ slug }: { slug: string }) {
           </p>
         ) : null}
       </header>
+
+      {page.bannerUrl ? (
+        <figure className="mb-8 overflow-hidden rounded-xl border">
+          <SmartImage src={page.bannerUrl} alt={page.title} className="aspect-[21/9] w-full object-cover" fallbackLabel={page.title} />
+        </figure>
+      ) : null}
 
       {blocks ? (
         <BlocksRenderer blocks={blocks} />

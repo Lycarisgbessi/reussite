@@ -1816,6 +1816,65 @@ async function handlePodcastCollectionReorder(ctx: Ctx) {
 
 
 // ═══════════════════════════════════════════════════════════════
+// ÉQUIPE DU MAGAZINE
+// ═══════════════════════════════════════════════════════════════
+
+async function handleTeamList() {
+  const rows = await db.teamMember.findMany({ orderBy: [{ order: 'asc' }, { createdAt: 'asc' }] });
+  return ok({ team: rows });
+}
+
+async function handleTeamCreate(ctx: Ctx) {
+  const body = await readBody<Record<string, unknown>>(ctx.req);
+  const name = String(body.name ?? '').trim();
+  if (!name) throw new HttpError(400, 'Le nom du membre est obligatoire.');
+  const created = await db.teamMember.create({
+    data: {
+      name,
+      role: String(body.role ?? ''),
+      bio: String(body.bio ?? ''),
+      photoUrl: String(body.photoUrl ?? ''),
+      twitter: String(body.twitter ?? ''),
+      linkedin: String(body.linkedin ?? ''),
+      email: String(body.email ?? ''),
+      order: Math.trunc(toNumberOr(body.order, 0)),
+      active: toBool(body.active, true),
+    },
+  });
+  logAudit(ctx.user.id, ctx.user.name, 'TEAM_CREATE', `Membre « ${created.name} » ajouté`);
+  return ok({ member: created });
+}
+
+async function handleTeamUpdate(ctx: Ctx) {
+  const id = ctx.seg[2];
+  const existing = await db.teamMember.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, 'Membre introuvable.');
+  const body = await readBody<Record<string, unknown>>(ctx.req);
+  const data: Prisma.TeamMemberUpdateInput = {};
+  if (body.name !== undefined) data.name = String(body.name).trim() || existing.name;
+  if (body.role !== undefined) data.role = String(body.role);
+  if (body.bio !== undefined) data.bio = String(body.bio);
+  if (body.photoUrl !== undefined) data.photoUrl = String(body.photoUrl);
+  if (body.twitter !== undefined) data.twitter = String(body.twitter);
+  if (body.linkedin !== undefined) data.linkedin = String(body.linkedin);
+  if (body.email !== undefined) data.email = String(body.email);
+  if (body.order !== undefined) data.order = Math.trunc(toNumberOr(body.order, existing.order));
+  if (body.active !== undefined) data.active = toBool(body.active, true);
+  const updated = await db.teamMember.update({ where: { id }, data });
+  logAudit(ctx.user.id, ctx.user.name, 'TEAM_UPDATE', `Membre « ${updated.name} » modifié`);
+  return ok({ member: updated });
+}
+
+async function handleTeamDelete(ctx: Ctx) {
+  const id = ctx.seg[2];
+  const existing = await db.teamMember.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, 'Membre introuvable.');
+  await db.teamMember.delete({ where: { id } });
+  logAudit(ctx.user.id, ctx.user.name, 'TEAM_DELETE', `Membre « ${existing.name} » supprimé`);
+  return ok({ ok: true });
+}
+
+// ═══════════════════════════════════════════════════════════════
 // BOUTIQUE (numéros, formules d'abonnement, commandes)
 // ═══════════════════════════════════════════════════════════════
 
@@ -2244,6 +2303,10 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ path?: stri
         return handleUsersList();
       case 'translations':
         return handleTranslationsGet(c);
+      case 'pages':
+        return handlePagesList();
+      case 'team':
+        return handleTeamList();
       case 'shop':
         if (second === 'issues') return handleShopIssuesList();
         if (second === 'plans') return handleShopPlansList();
@@ -2307,6 +2370,12 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ path?: str
         throw new HttpError(404, 'Ressource introuvable.');
       case 'translations':
         if (second === 'retranslate') return handleTranslationsRetranslate(c);
+        throw new HttpError(404, 'Ressource introuvable.');
+      case 'pages':
+        if (!second) return handlePageCreate(c);
+        throw new HttpError(404, 'Ressource introuvable.');
+      case 'team':
+        if (!second) return handleTeamCreate(c);
         throw new HttpError(404, 'Ressource introuvable.');
       case 'shop':
         if (second === 'issues' && !third) return handleShopIssueCreate(c);
@@ -2377,6 +2446,12 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ path?: stri
         throw new HttpError(404, 'Ressource introuvable.');
       case 'translations':
         return handleTranslationsPut(c);
+      case 'pages':
+        if (second) return handlePageUpdate(c);
+        throw new HttpError(404, 'Ressource introuvable.');
+      case 'team':
+        if (second) return handleTeamUpdate(c);
+        throw new HttpError(404, 'Ressource introuvable.');
       case 'shop':
         if (second === 'issues' && third) return handleShopIssueUpdate(c);
         if (second === 'plans' && third) return handleShopPlanUpdate(c);
@@ -2433,6 +2508,12 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ path?: s
         throw new HttpError(404, 'Ressource introuvable.');
       case 'users':
         if (second) return handleUserDelete(c);
+        throw new HttpError(404, 'Ressource introuvable.');
+      case 'pages':
+        if (second) return handlePageDelete(c);
+        throw new HttpError(404, 'Ressource introuvable.');
+      case 'team':
+        if (second) return handleTeamDelete(c);
         throw new HttpError(404, 'Ressource introuvable.');
       case 'shop':
         if (second === 'issues' && third) return handleShopIssueDelete(c);

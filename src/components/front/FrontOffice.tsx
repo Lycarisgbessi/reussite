@@ -36,6 +36,7 @@ import { GlobalPodcastPlayer } from './podcasts/GlobalPodcastPlayer';
 import { SearchPage } from './search/SearchPage';
 import { ContactPage } from './contact/ContactPage';
 import { StaticPageView } from './static/StaticPageView';
+import { TeamPage } from './team/TeamPage';
 import { NewsletterPage } from './newsletter/NewsletterPage';
 import { FavoritesPage } from './favorites/FavoritesPage';
 import { AnnouncersPage } from './announcers/AnnouncersPage';
@@ -103,6 +104,8 @@ export default function FrontOffice() {
         return <ContactPage />;
       case 'page':
         return route.param ? <StaticPageView slug={route.param} /> : <HomePage />;
+      case 'equipe':
+        return <TeamPage />;
       case 'newsletter':
         return <NewsletterPage />;
       case 'announcers':

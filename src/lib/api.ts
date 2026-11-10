@@ -141,6 +141,8 @@ export const publicApi = {
 
   // Boutique
   shop: () => request<{ issues: ShopIssue[]; plans: ShopPlan[] }>('/api/public/shop'),
+  page: (slug: string) => request<{ page: { id: string; slug: string; title: string; content: string; bannerUrl: string; updatedAt: string } }>(`/api/public/pages/${encodeURIComponent(slug)}`),
+  team: () => request<{ team: { id: string; name: string; role: string; bio: string; photoUrl: string; twitter: string; linkedin: string; email: string }[] }>('/api/public/team'),
   shopIssue: (idOrSlug: string) => request<{ issue: ShopIssue }>(`/api/public/shop/issues/${encodeURIComponent(idOrSlug)}`),
   createOrder: (data: {
     type: 'SINGLE' | 'SUBSCRIPTION'; issueId?: string; planId?: string; variant?: 'DIGITAL' | 'PRINT';
@@ -357,6 +359,18 @@ export const adminApi = {
 
   // Boutique
   shopIssues: () => request<{ issues: import('./shopTypes').AdminIssue[] }>('/api/admin/shop/issues'),
+  pages: () => request<{ pages: import('./types').StaticPageItem[] }>('/api/admin/pages'),
+  createPage: (data: Partial<import('./types').StaticPageItem>) =>
+    request<{ page: import('./types').StaticPageItem }>('/api/admin/pages', { method: 'POST', body: JSON.stringify(data) }),
+  updatePage: (id: string, data: Partial<import('./types').StaticPageItem>) =>
+    request<{ page: import('./types').StaticPageItem }>(`/api/admin/pages/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deletePage: (id: string) => request<{ ok: boolean }>(`/api/admin/pages/${id}`, { method: 'DELETE' }),
+  team: () => request<{ team: { id: string; name: string; role: string; bio: string; photoUrl: string; twitter: string; linkedin: string; email: string; order: number; active: boolean }[] }>('/api/admin/team'),
+  createTeamMember: (data: Record<string, unknown>) =>
+    request<{ member: { id: string } }>('/api/admin/team', { method: 'POST', body: JSON.stringify(data) }),
+  updateTeamMember: (id: string, data: Record<string, unknown>) =>
+    request<{ member: unknown }>(`/api/admin/team/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  deleteTeamMember: (id: string) => request<{ ok: boolean }>(`/api/admin/team/${id}`, { method: 'DELETE' }),
   shopCreateIssue: (data: Record<string, unknown>) => request<{ issue: import('./shopTypes').AdminIssue }>('/api/admin/shop/issues', { method: 'POST', body: JSON.stringify(data) }),
   shopUpdateIssue: (id: string, data: Record<string, unknown>) => request<{ issue: import('./shopTypes').AdminIssue }>(`/api/admin/shop/issues/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   shopDeleteIssue: (id: string) => request<{ ok: boolean }>(`/api/admin/shop/issues/${id}`, { method: 'DELETE' }),

@@ -128,6 +128,18 @@ export function Footer() {
             </div>
           </div>
 
+          {/* Le magazine */}
+          <nav aria-label="Le magazine">
+            <p className="eyebrow mb-3 text-brand-bright">Le magazine</p>
+            <ul className="space-y-2 text-[13px]">
+              <li><a href="#/page/a-propos" className="text-neutral-400 transition-colors hover:text-white">À propos</a></li>
+              <li><a href="#/equipe" className="text-neutral-400 transition-colors hover:text-white">L’équipe</a></li>
+              <li><a href="#/shop" className="text-neutral-400 transition-colors hover:text-white">Boutique — numéros</a></li>
+              <li><a href="#/newsletter" className="text-neutral-400 transition-colors hover:text-white">Newsletter</a></li>
+              <li><a href="#/contact" className="text-neutral-400 transition-colors hover:text-white">Contact</a></li>
+            </ul>
+          </nav>
+
           {/* Rubriques */}
           <nav aria-label={t('footer.sectionsAria')}>
             <p className="eyebrow mb-3 text-brand-bright">{t('footer.sections')}</p>

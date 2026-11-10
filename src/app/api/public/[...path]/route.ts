@@ -695,6 +695,37 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ path?: stri
       case 'favorites':
         return handleFavoritesGet(sp);
 
+      // GET /pages/:slug — page statique (À propos…)
+      case 'pages': {
+        if (second) {
+          const page = await db.page.findFirst({ where: { slug: second, published: true } });
+          if (!page) throw new HttpError(404, 'Page introuvable.');
+          return ok({
+            page: {
+              id: page.id, slug: page.slug, title: page.title,
+              content: page.content, bannerUrl: page.bannerUrl,
+              updatedAt: page.updatedAt.toISOString(),
+            },
+          });
+        }
+        const pages = await db.page.findMany({ where: { published: true }, select: { slug: true, title: true } });
+        return ok({ pages });
+      }
+
+      // GET /team — l'équipe du magazine
+      case 'team': {
+        const members = await db.teamMember.findMany({
+          where: { active: true },
+          orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+        });
+        return ok({
+          team: members.map((m) => ({
+            id: m.id, name: m.name, role: m.role, bio: m.bio,
+            photoUrl: m.photoUrl, twitter: m.twitter, linkedin: m.linkedin, email: m.email,
+          })),
+        });
+      }
+
       case 'shop': {
         // GET /api/public/shop/issues/:id
         if (second === 'issues' && third) {
