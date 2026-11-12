@@ -41,7 +41,7 @@ import {
   Eye, History, ImagePlus, X, Quote, Heading2, List as ListIcon,
   Type, Image as ImageIcon, Youtube, SquareDashed, Sparkles, Loader2,
   Undo2, Bold, Italic, Underline, Strikethrough, Highlighter, Link2,
-  ListOrdered, Languages, RefreshCw,, FileUp} from 'lucide-react';
+  ListOrdered, Languages, RefreshCw, FileUp} from 'lucide-react';
 import { wrapSelection, insertLink, renderInline } from '@/components/front/mag/richText';
 import { blocksToFluent, fluentToBlocks, fluentWordCount } from '@/lib/admin/fluentContent';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
