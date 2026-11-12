@@ -509,7 +509,7 @@ export function AdsAdmin() {
                 </Field>
                 <Field label="Afficher sur" hint="Tous = ordinateurs et téléphones. Choisissez un type si votre produit cible un public précis.">
                   <Select value={form.deviceTargeting} onValueChange={(v) => setForm({ ...form, deviceTargeting: v as AdCampaign['deviceTargeting'] })}>
-                    <SelectTrigger aria-label="Afficher sur"><SelectValue /></SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Afficher sur"><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">Tous les écrans</SelectItem>
                       <SelectItem value="MOBILE">Mobile uniquement</SelectItem>
