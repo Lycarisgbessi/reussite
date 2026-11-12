@@ -434,6 +434,8 @@ export function AdsAdmin() {
                     </p>
                   )}
                 </div>
+                  <PlacementPreview placementKey={selectedPlacement.key} format={selectedPlacement.format} />
+                </div>
               ) : null}
 
               <Field label="Créatif publicitaire">
