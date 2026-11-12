@@ -72,8 +72,7 @@ function richHtmlToFluent(html: string): string {
         const alt = el.getAttribute('alt') || '';
         return src.startsWith('data:') ? '' : `![${alt}](${src})`;
       }
-      if (tag === 'BR') return '
-';
+      if (tag === 'BR') return '\n';
       return inner;
     };
 
@@ -96,10 +95,7 @@ function richHtmlToFluent(html: string): string {
     };
 
     Array.from(doc.body.children).forEach((c) => walk(c as HTMLElement));
-    // Nettoyage Word : lignes vides parasites, commentaires conditionnels
-    return out.map((l) => l.replace(/ /g, ' ').trim()).filter(Boolean).join('
-
-');
+    return out.map((l) => l.replace(/ /g, ' ').trim()).filter(Boolean).join('\n\n');
   } catch {
     return '';
   }
@@ -212,10 +208,7 @@ function FluentEditor({ value, onChange, onPickImage, blocksCount, words }: {
           const fluent = richHtmlToFluent(html);
           const ta = taRef.current;
           const pos = ta ? ta.selectionEnd : value.length;
-          const glue = value === '' || value.endsWith('
-') ? '' : '
-
-';
+          const glue = value === '' || value.endsWith('\n') ? '' : '\n\n';
           onChange(value.slice(0, pos) + glue + fluent + value.slice(pos));
         }}
         placeholder={`Rédigez tout l’article ici, sans gérer de blocs.
