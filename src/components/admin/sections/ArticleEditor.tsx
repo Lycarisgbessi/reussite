@@ -12,6 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { MediaPicker } from '../ui/MediaPicker';
 import { Field } from '../ui/Field';
+import { WysiwygEditor } from '../ui/WysiwygEditor';
 import {
   STATUS_META, slugify, extractYouTubeId, youtubeThumb, countBlockWords,
   formatNumber, formatDate, isAuthError, toLocalInput,
@@ -43,201 +44,10 @@ import {
   Undo2, Bold, Italic, Underline, Strikethrough, Highlighter, Link2,
   ListOrdered, Languages, RefreshCw, FileUp} from 'lucide-react';
 import { wrapSelection, insertLink, renderInline } from '@/components/front/mag/richText';
-import { blocksToFluent, fluentToBlocks, fluentWordCount } from '@/lib/admin/fluentContent';
+import { fluentToBlocks } from '@/lib/admin/fluentContent';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 
-/** HTML riche du presse-papiers (Word/web) → texte à marqueurs. */
-function richHtmlToFluent(html: string): string {
-  try {
-    const doc = new DOMParser().parseFromString(html, 'text/html');
-    const out: string[] = [];
-
-    const inline = (node: Node): string => {
-      if (node.nodeType === Node.TEXT_NODE) return (node.textContent || '').replace(/\s+/g, ' ');
-      if (node.nodeType !== Node.ELEMENT_NODE) return '';
-      const el = node as HTMLElement;
-      const inner = Array.from(el.childNodes).map(inline).join('');
-      const tag = el.tagName;
-      if (tag === 'B' || tag === 'STRONG') return inner.trim() ? `**${inner.trim()}**` : '';
-      if (tag === 'I' || tag === 'EM') return inner.trim() ? `*${inner.trim()}*` : '';
-      if (tag === 'U') return inner.trim() ? `__${inner.trim()}__` : '';
-      if (tag === 'STRIKE' || tag === 'S' || tag === 'DEL') return inner.trim() ? `~~${inner.trim()}~~` : '';
-      if (tag === 'A') {
-        const href = el.getAttribute('href') || '';
-        return href && inner.trim() ? `[${inner.trim()}](${href})` : inner;
-      }
-      if (tag === 'IMG') {
-        const src = el.getAttribute('src') || '';
-        const alt = el.getAttribute('alt') || '';
-        return src.startsWith('data:') ? '' : `![${alt}](${src})`;
-      }
-      if (tag === 'BR') return '\n';
-      return inner;
-    };
-
-    const walk = (el: HTMLElement) => {
-      const tag = el.tagName;
-      const txt = inline(el).trim();
-      if (tag === 'H1' || tag === 'H2') { if (txt) out.push('## ' + txt.replace(/\s+/g, ' ')); return; }
-      if (tag === 'H3' || tag === 'H4' || tag === 'H5') { if (txt) out.push('### ' + txt.replace(/\s+/g, ' ')); return; }
-      if (tag === 'BLOCKQUOTE') { if (txt) out.push('> ' + txt.replace(/\s+/g, ' ')); return; }
-      if (tag === 'UL' || tag === 'OL') {
-        Array.from(el.children).forEach((li, n) => {
-          const t = inline(li).trim();
-          if (t) out.push((tag === 'OL' ? `${n + 1}. ` : '- ') + t);
-        });
-        return;
-      }
-      if (tag === 'P' || tag === 'DIV') { if (txt) out.push(txt); return; }
-      if (txt && !el.querySelector('p,div,h1,h2,h3,h4,ul,ol,blockquote')) out.push(txt);
-      Array.from(el.children).forEach((c) => walk(c as HTMLElement));
-    };
-
-    Array.from(doc.body.children).forEach((c) => walk(c as HTMLElement));
-    return out.map((l) => l.replace(/ /g, ' ').trim()).filter(Boolean).join('\n\n');
-  } catch {
-    return '';
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════
-// FLUENT EDITOR — UNE SEULE zone de contenu pour tout l'article.
-// Titres, citations, listes, images, vidéos, encadrés, séparateurs
-// et tous les styles s'écrivent au même endroit avec des marqueurs
-// simples insérés par la barre d'outils (aucune gestion de blocs).
-// ═══════════════════════════════════════════════════════════════
-function FluentEditor({ value, onChange, onPickImage, blocksCount, words }: {
-  value: string;
-  onChange: (v: string) => void;
-  onPickImage: () => void;
-  blocksCount: number;
-  words: number;
-}) {
-  const taRef = React.useRef<HTMLTextAreaElement>(null);
-
-  /** Encadre la sélection avec un marqueur et restitue le focus. */
-  const wrap = (before: string, after = before, placeholder = 'texte') => {
-    const ta = taRef.current;
-    if (!ta) return;
-    const start = ta.selectionStart;
-    const end = ta.selectionEnd;
-    const selected = value.slice(start, end) || placeholder;
-    const next = value.slice(0, start) + before + selected + after + value.slice(end);
-    onChange(next);
-    requestAnimationFrame(() => {
-      ta.focus();
-      ta.setSelectionRange(start + before.length, start + before.length + selected.length);
-    });
-  };
-
-  /** Insère du texte au curseur (retours à la ligne propres). */
-  const insert = (snippet: string) => {
-    const ta = taRef.current;
-    const pos = ta ? ta.selectionEnd : value.length;
-    const prefix = value.slice(0, pos);
-    const glue = prefix === '' || prefix.endsWith('\n\n') || snippet.startsWith('\n')
-      ? (prefix.endsWith('\n') || prefix === '' ? '' : '\n')
-      : '\n\n';
-    onChange(value.slice(0, pos) + glue + snippet + value.slice(pos));
-    requestAnimationFrame(() => ta?.focus());
-  };
-
-  const addLink = () => {
-    const url = window.prompt('Adresse du lien (https://…)');
-    if (!url) return;
-    wrap('[', '](' + url + ')', 'texte du lien');
-  };
-
-  const addVideo = () => {
-    const url = window.prompt('Lien ou ID de la vidéo YouTube :');
-    if (!url) return;
-    insert('{{video}} ' + url);
-  };
-
-  const TOOLBAR: { icon: React.ReactNode; label: string; action: () => void }[] = [
-    { icon: <Heading2 className="h-4 w-4" />, label: 'Titre de section (##)', action: () => insert('## ') },
-    { icon: <Type className="h-4 w-4" />, label: 'Sous-titre (###)', action: () => insert('### ') },
-    { icon: <Bold className="h-4 w-4" />, label: 'Gras', action: () => wrap('**') },
-    { icon: <Italic className="h-4 w-4" />, label: 'Italique', action: () => wrap('*') },
-    { icon: <Underline className="h-4 w-4" />, label: 'Souligné', action: () => wrap('__') },
-    { icon: <Highlighter className="h-4 w-4" />, label: 'Surligné', action: () => wrap('==') },
-    { icon: <Strikethrough className="h-4 w-4" />, label: 'Barré', action: () => wrap('~~') },
-    { icon: <Link2 className="h-4 w-4" />, label: 'Lien', action: addLink },
-    { icon: <Quote className="h-4 w-4" />, label: 'Citation (>)', action: () => insert('> ') },
-    { icon: <ListIcon className="h-4 w-4" />, label: 'Liste à puces (-)', action: () => insert('- ') },
-    { icon: <ListOrdered className="h-4 w-4" />, label: 'Liste numérotée (1.)', action: () => insert('1. ') },
-    { icon: <ImageIcon className="h-4 w-4" />, label: 'Insérer une image (médiathèque)', action: onPickImage },
-    { icon: <Youtube className="h-4 w-4" />, label: 'Intégrer une vidéo YouTube', action: addVideo },
-    { icon: <Sparkles className="h-4 w-4" />, label: 'Encadré à retenir (!!!)', action: () => insert('!!! À retenir :: ') },
-    { icon: <SquareDashed className="h-4 w-4" />, label: 'Séparateur (---)', action: () => insert('---') },
-  ];
-
-  return (
-    <div className="rounded-xl border border-border/70 bg-card shadow-sm focus-within:ring-1 focus-within:ring-primary/40">
-      {/* Barre d'outils riche */}
-      <div className="custom-scrollbar flex flex-wrap items-center gap-0.5 overflow-x-auto rounded-t-xl border-b border-border/60 bg-muted/40 px-2 py-1.5">
-        {TOOLBAR.map((tool) => (
-          <button
-            key={tool.label}
-            type="button"
-            title={tool.label}
-            aria-label={tool.label}
-            onClick={tool.action}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary"
-          >
-            {tool.icon}
-          </button>
-        ))}
-        <span className="ml-auto shrink-0 pl-2 text-[10px] font-medium tabular-nums text-muted-foreground">
-          {words} mot{words > 1 ? 's' : ''} · {blocksCount} élément{blocksCount > 1 ? 's' : ''}
-        </span>
-      </div>
-
-      {/* LA zone unique de rédaction */}
-      <textarea
-        ref={taRef}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onPaste={(e) => {
-          // Copier-coller RICHE (Word, web…) : le HTML devient des
-          // marqueurs (gras, titres, listes, images…) au même endroit.
-          const html = e.clipboardData.getData('text/html');
-          if (!html) return; // collage texte simple : comportement normal
-          e.preventDefault();
-          const fluent = richHtmlToFluent(html);
-          const ta = taRef.current;
-          const pos = ta ? ta.selectionEnd : value.length;
-          const glue = value === '' || value.endsWith('\n') ? '' : '\n\n';
-          onChange(value.slice(0, pos) + glue + fluent + value.slice(pos));
-        }}
-        placeholder={`Rédigez tout l’article ici, sans gérer de blocs.
-
-Un simple paragraphe : sélectionnez du texte puis utilisez la barre (gras, italique, souligné, surligné, barré, lien).
-## Un intertitre · ### Un sous-titre
-> Une citation marquante
-- une puce · 1. une liste numérotée
-![légende](image) · vidéo YouTube · !!! À retenir :: message clé · --- séparateur.`}
-        aria-label="Contenu de l'article"
-        spellCheck
-        className="block-editor-textarea custom-scrollbar h-[calc(100vh-420px)] min-h-[520px] w-full resize-y px-4 py-4 font-editorial text-[15px] leading-[1.9] outline-none"
-      />
-
-      {/* Aide-mémoire dépliable */}
-      <details className="border-t border-border/60 px-4 py-2 text-[11px] text-muted-foreground">
-        <summary className="cursor-pointer select-none font-medium">Aide-mémoire des marqueurs</summary>
-        <ul className="mt-1.5 grid gap-1 sm:grid-cols-2">
-          <li><code className="rounded bg-muted px-1">## Titre</code> intertitre · <code className="rounded bg-muted px-1">### Sous-titre</code></li>
-          <li><code className="rounded bg-muted px-1">**gras**</code> <code className="rounded bg-muted px-1">*italique*</code> <code className="rounded bg-muted px-1">__souligné__</code> <code className="rounded bg-muted px-1">==surligné==</code> <code className="rounded bg-muted px-1">~~barré~~</code></li>
-          <li><code className="rounded bg-muted px-1">[texte](url)</code> lien · <code className="rounded bg-muted px-1">&gt; citation</code> (+ <code className="rounded bg-muted px-1">&gt; @ Auteur</code>)</li>
-          <li><code className="rounded bg-muted px-1">- puce</code> / <code className="rounded bg-muted px-1">1. numéroté</code> · <code className="rounded bg-muted px-1">---</code> séparateur</li>
-          <li><code className="rounded bg-muted px-1">![légende](url-image)</code> image — via le bouton image</li>
-          <li><code className="rounded bg-muted px-1">{'{{video}}'} lien-YouTube</code> vidéo intégrée</li>
-        </ul>
-      </details>
-    </div>
-  );
-}
 
 // ─── Utilitaires locaux ────────────────────────────────────────
 function uid(): string {
@@ -446,12 +256,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   const [tags, setTags] = React.useState<string[]>([]);
   const [tagInput, setTagInput] = React.useState('');
   const [content, setContent] = React.useState<ContentBlock[]>([newBlock('paragraph')]);
-  // Éditeur fluide : texte unique représentant tout le contenu
-  const [fluent, setFluent] = React.useState('');
   // Import Word (.docx)
   const docxInputRef = React.useRef<HTMLInputElement>(null);
   const [importingDocx, setImportingDocx] = React.useState(false);
-  const wordCount = React.useMemo(() => fluentWordCount(fluent), [fluent]);
 
   // ── Import Word : analyse serveur → remplit titre/sous-titre/chapeau/corps ──
   const importDocx = async (file: File) => {
@@ -461,7 +268,6 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       if (r.title) { setTitle(r.title); setSlugTouched(false); }
       if (r.subtitle) setSubtitle(r.subtitle);
       if (r.excerpt) setExcerpt(r.excerpt);
-      setFluent(r.content || '');
       setContent(fluentToBlocks(r.content || ''));
       setDirty(true);
       toast({
@@ -623,8 +429,6 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             setAuthorId(article.author?.id ?? '');
             setTags(article.tags ?? []);
             setContent(article.content?.length ? article.content : [newBlock('paragraph')]);
-      setFluent(blocksToFluent(article.content?.length ? article.content : []));
-            setFluent(blocksToFluent(article.content?.length ? article.content : []));
             setStatus(article.status);
             setScheduledAt(toLocalInput(article.scheduledAt));
             setFeatured(article.featured);
@@ -710,11 +514,6 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     if (pickerTarget === 'cover') {
       setCoverImage(m.url);
       if (!coverCredit && 'credit' in m && m.credit) setCoverCredit(m.credit);
-    } else if (pickerTarget === 'fluent-image') {
-      const alt = ('alt' in m && m.alt) || m.filename || 'image';
-      const glue = fluent === '' || fluent.endsWith('\n') ? '' : '\n\n';
-      setFluent(fluent + glue + '![' + alt + '](' + m.url + ')');
-      setDirty(true);
     } else if (pickerTarget) {
       patchBlock(pickerTarget, 'image', { url: m.url, alt: ('alt' in m && m.alt) || m.filename });
     }
@@ -1031,12 +830,9 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           </div>
 
           {/* ═══ Éditeur de contenu FLUIDE — un seul bloc ═══ */}
-          <FluentEditor
-            value={fluent}
-            onChange={(v) => { setFluent(v); setContent(fluentToBlocks(v)); setDirty(true); }}
-            onPickImage={() => setPickerTarget('fluent-image')}
-            blocksCount={content.length}
-            words={wordCount}
+          <WysiwygEditor
+            blocks={content}
+            onChange={(blocks) => { setContent(blocks); setDirty(true); }}
           />
         </div>
 

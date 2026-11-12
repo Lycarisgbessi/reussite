@@ -17,9 +17,28 @@ function safeHref(url: string): string {
   return '#';
 }
 
+/** HTML inline sûr (éditeur WYSIWYG) → marqueurs avant parsing.
+ * Seules les balises autorisées sont converties ; le reste du HTML
+ * éventuel est neutralisé par l'échappement du parsing marqueurs. */
+function htmlInlineToMarkers(text: string): string {
+  if (!text.includes('<')) return text;
+  let t = text;
+  t = t.replace(/<a[^>]*href="(https?:\/\/[^"\s]+|#[^"\s]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href, txt) => `[${txt}](${href})`);
+  t = t.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/>/gi, (_m, _t, txt) => `**${txt}**`);
+  t = t.replace(/<(em|i)[^>]*>([\s\S]*?)<\/>/gi, (_m, _t, txt) => `*${txt}*`);
+  t = t.replace(/<u[^>]*>([\s\S]*?)<\/u>/gi, (_m, txt) => `__${txt}__`);
+  t = t.replace(/<mark[^>]*>([\s\S]*?)<\/mark>/gi, (_m, txt) => `==${txt}==`);
+  t = t.replace(/<(s|strike|del)[^>]*>([\s\S]*?)<\/>/gi, (_m, _t, txt) => `~~${txt}~~`);
+  t = t.replace(/<br\s*\/?>/gi, ' ');
+  // Toute balise restante est retirée (déjà échappée au stockage)
+  t = t.replace(/<[^>]+>/g, '');
+  return t;
+}
+
 /** Convertit un texte balisé en React nodes. */
 export function renderInline(text: string): React.ReactNode {
   if (!text) return null;
+  text = htmlInlineToMarkers(text);
   const nodes: React.ReactNode[] = [];
   let last = 0;
   let key = 0;

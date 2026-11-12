@@ -1,0 +1,372 @@
+'use client';
+
+// ═══════════════════════════════════════════════════════════════
+// WYSIWYG EDITOR — éditeur d'article « comme dans Word » :
+// ce que le rédacteur voit est ce que le lecteur lira.
+//   • Gras / italique / souligné / surligné / barré appliqués
+//     DIRECTEMENT (plus aucun astérisque à taper)
+//   • Titres H2/H3, citations, listes, séparateurs
+//   • Images via la médiathèque, vidéos YouTube par simple lien
+//   • Stockage : ContentBlock[] du magazine (compatibilité totale
+//     avec les articles existants et le rendu public)
+// ═══════════════════════════════════════════════════════════════
+import * as React from 'react';
+import {
+  Bold, Italic, Underline, Highlighter, Strikethrough, Link2, Heading2, Quote,
+  List as ListIcon, ListOrdered, ImagePlus, Youtube, Minus, Sparkles, Loader2,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { MediaPicker } from './MediaPicker';
+import type { ContentBlock } from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+// ─── Utilitaires : marqueurs ⇄ HTML en ligne ────────────────────
+
+/** Marqueurs (**, *, __, ==, ~~) → balises HTML (affichage éditeur). */
+export function markersToHtml(text: string): string {
+  let t = text
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|#[^\s)]*)\)/g,
+    '<a href="$2">$1</a>');
+  t = t.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  t = t.replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+  t = t.replace(/__([^_]+)__/g, '<u>$1</u>');
+  t = t.replace(/==([^=]+)==/g, '<mark>$1</mark>');
+  t = t.replace(/~~([^~]+)~~/g, '<s>$1</s>');
+  return t;
+}
+
+/** ID YouTube depuis une URL ou un ID nu. */
+function ytId(raw: string): string {
+  const v = raw.trim();
+  const m = v.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([A-Za-z0-9_-]{6,})/);
+  return (m ? m[1] : v).replace(/[^A-Za-z0-9_-]/g, '');
+}
+
+function uid(): string {
+  if (typeof crypto !== 'undefined' && 'randomUUID' in crypto) return crypto.randomUUID();
+  return `blk-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+// ─── Blocks ⇄ HTML de l'éditeur ─────────────────────────────────
+
+/** ContentBlock[] → HTML de l'éditeur (charge d'un article existant). */
+export function blocksToEditorHtml(blocks: ContentBlock[]): string {
+  const parts: string[] = [];
+  for (const b of blocks) {
+    switch (b.type) {
+      case 'heading':
+        parts.push(`<h${b.level}>${markersToHtml(b.text)}</h${b.level}>`);
+        break;
+      case 'quote':
+        parts.push(`<blockquote>${markersToHtml(b.text)}</blockquote>`);
+        break;
+      case 'image':
+        parts.push(`<figure><img src="${b.url}" alt="${b.alt || ''}" />${b.caption ? `<figcaption>${b.caption}</figcaption>` : ''}</figure>`);
+        break;
+      case 'video':
+        parts.push(`<figure data-video="${b.youtubeId}" contenteditable="false"><img src="https://i.ytimg.com/vi/${b.youtubeId}/hqdefault.jpg" alt="" />${b.title ? `<figcaption>${b.title}</figcaption>` : ''}</figure>`);
+        break;
+      case 'list':
+        parts.push(`<${b.ordered ? 'ol' : 'ul'}>${b.items.filter(Boolean).map((i) => `<li>${markersToHtml(i)}</li>`).join('')}</${b.ordered ? 'ol' : 'ul'}>`);
+        break;
+      case 'callout':
+        parts.push(`<div data-callout="1">${b.title ? `<strong>${b.title}</strong><br/>` : ''}${markersToHtml(b.text)}</div>`);
+        break;
+      case 'divider':
+        parts.push('<hr/>');
+        break;
+      default:
+        if (b.text && b.text.trim()) parts.push(`<p>${markersToHtml(b.text)}</p>`);
+    }
+  }
+  return parts.join('') || '<p><br/></p>';
+}
+
+/** DOM de l'éditeur → ContentBlock[] (à chaque frappe). */
+function editorDomToBlocks(root: HTMLElement): ContentBlock[] {
+  const blocks: ContentBlock[] = [];
+
+  const inlineHtml = (el: Element): string => {
+    const clone = el.cloneNode(true) as HTMLElement;
+    // Normalisation des balises produites par execCommand/Word
+    clone.querySelectorAll('b').forEach((n) => {
+      const s = document.createElement('strong');
+      s.innerHTML = n.innerHTML;
+      n.replaceWith(s);
+    });
+    clone.querySelectorAll('i').forEach((n) => {
+      const s = document.createElement('em');
+      s.innerHTML = n.innerHTML;
+      n.replaceWith(s);
+    });
+    clone.querySelectorAll('strike,del').forEach((n) => {
+      const s = document.createElement('s');
+      s.innerHTML = n.innerHTML;
+      n.replaceWith(s);
+    });
+    clone.querySelectorAll('span[style*="background"]').forEach((n) => {
+      const s = document.createElement('mark');
+      s.innerHTML = n.innerHTML;
+      n.replaceWith(s);
+    });
+    // Nettoyage : ne garder QUE les balises inline autorisées
+    const allowed = new Set(['STRONG', 'EM', 'U', 'MARK', 'S', 'A', 'BR']);
+    clone.querySelectorAll('*').forEach((n) => {
+      if (!allowed.has(n.tagName)) {
+        n.replaceWith(...Array.from(n.childNodes));
+      } else if (n.tagName === 'A') {
+        const href = (n as HTMLAnchorElement).getAttribute('href') || '';
+        if (!/^(https?:\/\/|#)/i.test(href)) n.replaceWith(...Array.from(n.childNodes));
+        else {
+          n.removeAttribute('class');
+          n.removeAttribute('style');
+          n.setAttribute('rel', 'noopener noreferrer');
+        }
+      } else {
+        n.removeAttribute('class');
+        n.removeAttribute('style');
+      }
+    });
+    return clone.innerHTML.replace(/\u00a0/g, ' ').trim();
+  };
+
+  const walk = (el: Element) => {
+    const tag = el.tagName;
+    if (tag === 'H2' || tag === 'H3' || tag === 'H4') {
+      const html = inlineHtml(el);
+      if (html) blocks.push({ id: uid(), type: 'heading', level: tag === 'H2' ? 2 : 3, text: html });
+      return;
+    }
+    if (tag === 'BLOCKQUOTE') {
+      const html = inlineHtml(el);
+      if (html) blocks.push({ id: uid(), type: 'quote', text: html });
+      return;
+    }
+    if (tag === 'UL' || tag === 'OL') {
+      const items = Array.from(el.children)
+        .filter((c) => c.tagName === 'LI')
+        .map((li) => inlineHtml(li))
+        .filter(Boolean);
+      if (items.length > 0) blocks.push({ id: uid(), type: 'list', ordered: tag === 'OL', items });
+      return;
+    }
+    if (tag === 'HR') {
+      blocks.push({ id: uid(), type: 'divider' });
+      return;
+    }
+    if (tag === 'FIGURE') {
+      const vid = el.getAttribute('data-video');
+      if (vid) {
+        const cap = el.querySelector('figcaption')?.textContent?.trim();
+        blocks.push({ id: uid(), type: 'video', youtubeId: vid, title: cap || undefined });
+        return;
+      }
+      const img = el.querySelector('img');
+      if (img?.src) {
+        blocks.push({
+          id: uid(), type: 'image', url: img.src,
+          alt: img.alt || undefined,
+          caption: el.querySelector('figcaption')?.textContent?.trim() || undefined,
+        });
+        return;
+      }
+      return;
+    }
+    if (tag === 'IMG' && (el as HTMLImageElement).src) {
+      blocks.push({ id: uid(), type: 'image', url: (el as HTMLImageElement).src, alt: el.getAttribute('alt') || undefined });
+      return;
+    }
+    if (tag === 'DIV' && el.getAttribute('data-callout')) {
+      const strong = el.querySelector('strong');
+      const title = strong?.textContent?.trim();
+      if (strong) strong.remove();
+      const text = inlineHtml(el);
+      if (text) blocks.push({ id: uid(), type: 'callout', title: title || undefined, text });
+      return;
+    }
+    // P / DIV génériques : peut contenir un <img> collé seul
+    const onlyImg = el.children.length === 1 && el.children[0].tagName === 'IMG';
+    if (onlyImg) {
+      blocks.push({ id: uid(), type: 'image', url: (el.children[0] as HTMLImageElement).src, alt: el.children[0].getAttribute('alt') || undefined });
+      return;
+    }
+    const html = inlineHtml(el);
+    if (html) blocks.push({ id: uid(), type: 'paragraph', text: html });
+  };
+
+  Array.from(root.children).forEach(walk);
+  if (blocks.length === 0) blocks.push({ id: uid(), type: 'paragraph', text: '' });
+  return blocks;
+}
+
+// ─── Composant ──────────────────────────────────────────────────
+
+interface WysiwygEditorProps {
+  blocks: ContentBlock[];
+  onChange: (blocks: ContentBlock[]) => void;
+}
+
+export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const lastEmitted = React.useRef<string>('');
+  const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [activeMarks, setActiveMarks] = React.useState<Record<string, boolean>>({});
+  const [videoBusy, setVideoBusy] = React.useState(false);
+
+  // Charge le HTML uniquement pour les changements EXTERNES (import
+  // Word, restauration) — jamais pendant la frappe (curseur préservé).
+  React.useEffect(() => {
+    const html = blocksToEditorHtml(blocks);
+    if (html !== lastEmitted.current && ref.current) {
+      ref.current.innerHTML = html;
+      lastEmitted.current = html;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocks]);
+
+  const emit = () => {
+    if (!ref.current) return;
+    lastEmitted.current = ref.current.innerHTML;
+    onChange(editorDomToBlocks(ref.current));
+  };
+
+  // État des boutons (gras actif ? etc.) selon la sélection
+  const refreshMarks = () => {
+    try {
+      setActiveMarks({
+        bold: document.queryCommandState('bold'),
+        italic: document.queryCommandState('italic'),
+        underline: document.queryCommandState('underline'),
+        strikeThrough: document.queryCommandState('strikeThrough'),
+      });
+    } catch { /* ignore */ }
+  };
+
+  const exec = (command: string, value?: string) => {
+    ref.current?.focus();
+    document.execCommand(command, false, value);
+    emit();
+    refreshMarks();
+  };
+
+  const insertHtmlAtCursor = (html: string) => {
+    ref.current?.focus();
+    if (!document.execCommand('insertHTML', false, html)) {
+      // Repli : insertion via Range
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) {
+        const range = sel.getRangeAt(0);
+        range.deleteContents();
+        const frag = range.createContextualFragment(html);
+        range.insertNode(frag);
+      }
+    }
+    emit();
+  };
+
+  const addLink = () => {
+    const sel = window.getSelection();
+    const text = sel?.toString() || window.prompt('Texte du lien :', '') || '';
+    if (!text) return;
+    let url = window.prompt('URL du lien (https://… ou #/article/slug) :', 'https://');
+    if (!url) return;
+    if (!/^(https?:\/\/|#)/i.test(url)) url = `https://${url}`;
+    insertHtmlAtCursor(`<a href="${url}">${text}</a>`);
+  };
+
+  const addVideo = () => {
+    const url = window.prompt('Lien de la vidéo YouTube (ou son ID) :', 'https://www.youtube.com/watch?v=');
+    if (!url) return;
+    const id = ytId(url);
+    if (!id) {
+      window.alert('Lien YouTube non reconnu.');
+      return;
+    }
+    setVideoBusy(true);
+    // La miniature se charge ; on insère la carte vidéo
+    insertHtmlAtCursor(
+      `<figure data-video="${id}" contenteditable="false"><img src="https://i.ytimg.com/vi/${id}/hqdefault.jpg" alt="" onerror="this.src='https://i.ytimg.com/vi/${id}/mqdefault.jpg'" /></figure><p><br/></p>`,
+    );
+    setVideoBusy(false);
+  };
+
+  const TOOLS: { icon: React.ReactNode; label: string; action: () => void; active?: boolean }[] = [
+    { icon: <Heading2 className="h-4 w-4" />, label: 'Titre de section', action: () => exec('formatBlock', '<h2>') },
+    { icon: <span className="text-[11px] font-bold">H3</span>, label: 'Sous-titre', action: () => exec('formatBlock', '<h3>') },
+    { icon: <Bold className="h-4 w-4" />, label: 'Gras (Ctrl+B)', action: () => exec('bold'), active: activeMarks.bold },
+    { icon: <Italic className="h-4 w-4" />, label: 'Italique (Ctrl+I)', action: () => exec('italic'), active: activeMarks.italic },
+    { icon: <Underline className="h-4 w-4" />, label: 'Souligné (Ctrl+U)', action: () => exec('underline'), active: activeMarks.underline },
+    { icon: <Highlighter className="h-4 w-4" />, label: 'Surligner', action: () => exec('hiliteColor', '#FDE68A') },
+    { icon: <Strikethrough className="h-4 w-4" />, label: 'Barré', action: () => exec('strikeThrough'), active: activeMarks.strikeThrough },
+    { icon: <Link2 className="h-4 w-4" />, label: 'Insérer un lien', action: addLink },
+    { icon: <Quote className="h-4 w-4" />, label: 'Citation', action: () => exec('formatBlock', '<blockquote>') },
+    { icon: <ListIcon className="h-4 w-4" />, label: 'Liste à puces', action: () => exec('insertUnorderedList') },
+    { icon: <ListOrdered className="h-4 w-4" />, label: 'Liste numérotée', action: () => exec('insertOrderedList') },
+    { icon: <ImagePlus className="h-4 w-4" />, label: 'Insérer une image (médiathèque)', action: () => setPickerOpen(true) },
+    { icon: <Youtube className="h-4 w-4" />, label: 'Insérer une vidéo YouTube', action: addVideo },
+    { icon: <Sparkles className="h-4 w-4" />, label: 'Encadré « À retenir »', action: () => insertHtmlAtCursor('<div data-callout="1"><strong>À retenir</strong><br/>Votre message clé…</div><p><br/></p>') },
+    { icon: <Minus className="h-4 w-4" />, label: 'Séparateur', action: () => insertHtmlAtCursor('<hr/><p><br/></p>') },
+  ];
+
+  const words = React.useMemo(() => {
+    const text = blocks
+      .map((b) => (b.type === 'paragraph' || b.type === 'heading' || b.type === 'quote' || b.type === 'callout'
+        ? b.text.replace(/<[^>]+>/g, ' ')
+        : b.type === 'list' ? b.items.join(' ') : ''))
+      .join(' ');
+    return text.split(/\s+/).filter((w) => /[a-zà-ÿ0-9]/i.test(w)).length;
+  }, [blocks]);
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-border/70 bg-card shadow-sm focus-within:ring-1 focus-within:ring-primary/40">
+      {/* Barre d'outils — mise en forme DIRECTE */}
+      <div className="custom-scrollbar sticky top-0 z-10 flex flex-wrap items-center gap-0.5 overflow-x-auto border-b border-border/60 bg-muted/40 px-2 py-1.5 backdrop-blur">
+        {TOOLS.map((tool) => (
+          <button
+            key={tool.label}
+            type="button"
+            title={tool.label}
+            aria-label={tool.label}
+            onClick={tool.action}
+            className={cn(
+              'flex h-8 min-w-8 shrink-0 items-center justify-center gap-1 rounded-md px-1.5 text-muted-foreground transition-colors hover:bg-primary/10 hover:text-primary',
+              tool.active && 'bg-primary/15 text-primary',
+            )}
+          >
+            {tool.icon}
+          </button>
+        ))}
+        <span className="ml-auto shrink-0 pl-2 text-[10px] font-medium tabular-nums text-muted-foreground">
+          {words} mot{words > 1 ? 's' : ''}
+        </span>
+      </div>
+
+      {/* Zone WYSIWYG : ce que vous voyez = ce que le lecteur lira */}
+      <div
+        ref={ref}
+        contentEditable
+        suppressContentEditableWarning
+        role="textbox"
+        aria-multiline="true"
+        aria-label="Contenu de l'article"
+        className="wysiwyg-area custom-scrollbar min-h-[420px] w-full px-5 py-5 font-editorial text-[15px] leading-[1.85] outline-none sm:px-8"
+        onInput={emit}
+        onKeyUp={refreshMarks}
+        onMouseUp={refreshMarks}
+        onFocus={refreshMarks}
+      />
+
+      <MediaPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        onSelect={(m) => {
+          insertHtmlAtCursor(`<figure><img src="${m.url}" alt="${(('alt' in m && m.alt) || m.filename || '').replace(/"/g, '')}" /></figure><p><br/></p>`);
+          setPickerOpen(false);
+        }}
+        title="Choisir une image pour l'article"
+      />
+      {videoBusy ? null : null}
+    </div>
+  );
+}
