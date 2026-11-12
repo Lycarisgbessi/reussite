@@ -465,8 +465,6 @@ export function AdsAdmin() {
                     <Code2 className="h-4 w-4" /> Code HTML
                   </Button>
                 </div>
-                <PlacementPreview placementKey={selectedPlacement.key} format={selectedPlacement.format} />
-              </div>
               </Field>
               {form.mode === 'video' ? (
                 <Field label="URL de la vidéo" hint="Lien direct vers un fichier .mp4 (lecture automatique en muet, clic = URL de destination).">
