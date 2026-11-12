@@ -21,8 +21,10 @@ function safeHref(url: string): string {
  * Seules les balises autorisées sont converties ; le reste du HTML
  * éventuel est neutralisé par l'échappement du parsing marqueurs. */
 function htmlInlineToMarkers(text: string): string {
-  if (!text.includes('<')) return text;
-  let t = text;
+  // Entités parasites (&nbsp;, &amp;nbsp;) → caractères réels
+  const cleaned = text.replace(/&nbsp;/gi, ' ').replace(/&amp;nbsp;/gi, ' ');
+  if (!cleaned.includes('<')) return cleaned;
+  let t = cleaned;
   t = t.replace(/<a[^>]*href="(https?:\/\/[^"\s]+|#[^"\s]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href, txt) => `[${txt}](${href})`);
   t = t.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/>/gi, (_m, _t, txt) => `**${txt}**`);
   t = t.replace(/<(em|i)[^>]*>([\s\S]*?)<\/>/gi, (_m, _t, txt) => `*${txt}*`);

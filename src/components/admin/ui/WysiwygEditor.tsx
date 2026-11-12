@@ -22,8 +22,25 @@ import { cn } from '@/lib/utils';
 
 // ─── Utilitaires : marqueurs ⇄ HTML en ligne ────────────────────
 
-/** Marqueurs (**, *, __, ==, ~~) → balises HTML (affichage éditeur). */
+/** Décode les entités HTML parasites (&nbsp;, &lt;br&gt;, &amp;…). */
+function decodeEntities(t: string): string {
+  return t
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&lt;br\s*\/?&gt;/gi, ' ')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/&amp;/gi, '&');
+}
+
+/** Marqueurs (**, *, __, ==, ~~) → balises HTML (affichage éditeur).
+ * Gère les DEUX formats : HTML inline (WYSIWYG) → décodage seulement ;
+ * marqueurs (anciens articles / import Word) → échappement + balises. */
 export function markersToHtml(text: string): string {
+  if (/<(strong|em|u|mark|s|a|br)\b/i.test(text)) {
+    return decodeEntities(text);
+  }
   let t = text
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   t = t.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+|#[^\s)]*)\)/g,
@@ -128,7 +145,15 @@ function editorDomToBlocks(root: HTMLElement): ContentBlock[] {
         n.removeAttribute('style');
       }
     });
-    return clone.innerHTML.replace(/\u00a0/g, ' ').trim();
+    let html = clone.innerHTML;
+    // Entités parasites du contentEditable / Word → caractères réels
+    html = html
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&amp;nbsp;/gi, ' ')
+      .replace(/&amp;lt;br&amp;gt;/gi, ' ')
+      .replace(/&lt;br\s*\/?&gt;/gi, ' ')
+      .replace(/&amp;amp;/gi, '&');
+    return html.replace(/\u00a0/g, ' ').replace(/ {2,}/g, ' ').trim();
   };
 
   const walk = (el: Element) => {
