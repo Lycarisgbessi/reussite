@@ -1968,15 +1968,8 @@ async function handleShopIssueCreate(ctx: Ctx) {
       published: toBool(body.published, true),
     },
   });
-  let preview: { ok: boolean; pages: string[]; error?: string } | null = null;
-  if (created.pdfUrl && created.previewPages > 0) {
-    try {
-      preview = await regenerateIssuePreview(created.id);
-    } catch (e) {
-      preview = { ok: false, pages: [], error: e instanceof Error ? e.message : 'Génération impossible.' };
-    }
-  }
-  const fresh = preview?.ok ? await db.magazineIssue.findUnique({ where: { id: created.id } }) : created;
+  // La génération d'aperçu/couverture est déclenchée par le client
+  // juste après (PUT regenPreview) : création immédiate, jamais bloquée.
   logAudit(ctx.user.id, ctx.user.name, 'SHOP_ISSUE_CREATE', `Numéro « ${created.title} » créé`);
   // Notification push : nouveau numéro en vente
   if (created.published) {
@@ -1987,7 +1980,7 @@ async function handleShopIssueCreate(ctx: Ctx) {
       tag: 'magazine',
     }).catch(() => {});
   }
-  return ok({ issue: fresh, preview });
+  return ok({ issue: created });
 }
 
 async function handleShopIssueUpdate(ctx: Ctx) {
@@ -2012,18 +2005,15 @@ async function handleShopIssueUpdate(ctx: Ctx) {
   if (body.published !== undefined) data.published = toBool(body.published, true);
   const updated = await db.magazineIssue.update({ where: { id }, data });
 
-  // Aperçu auto : si le PDF ou le nombre de pages a changé (ou demande
-  // explicite), régénérer les images des premières pages depuis le PDF.
-  let preview: { ok: boolean; pages: string[]; error?: string } | null = null;
-  const pdfChanged = body.pdfUrl !== undefined && String(body.pdfUrl) !== existing.pdfUrl;
-  const pagesChanged = body.previewPages !== undefined && updated.previewPages !== existing.previewPages;
-  const forced = body.regenPreview === true;
-  if (updated.pdfUrl && updated.previewPages > 0 && (pdfChanged || pagesChanged || forced)) {
+  // Génération d'aperçu UNIQUEMENT sur demande explicite (regenPreview) :
+  // les enregistrements normaux répondent immédiatement, le client
+  // déclenche la génération (aperçu + couverture) dans la foulée.
+  let preview: { ok: boolean; pages: string[]; coverUrl?: string; error?: string } | null = null;
+  if (body.regenPreview === true && updated.pdfUrl && updated.previewPages > 0) {
     try {
-      const res = await regenerateIssuePreview(id);
-      preview = res;
+      preview = await regenerateIssuePreview(id);
       logAudit(ctx.user.id, ctx.user.name, 'SHOP_PREVIEW_REGEN',
-        `Aperçu de « ${updated.title} » régénéré depuis le PDF (${res.pages.length} page(s))`);
+        `Aperçu de « ${updated.title} » régénéré depuis le PDF (${preview.pages.length} page(s))`);
     } catch (e) {
       preview = { ok: false, pages: [], error: e instanceof Error ? e.message : 'Génération impossible.' };
     }

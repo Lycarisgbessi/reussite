@@ -258,18 +258,45 @@ export const adminApi = {
     }
     return (await res.json()) as { title: string; subtitle: string; excerpt: string; content: string; images: number };
   },
+  /**
+   * Import d'un PDF (numéro du magazine) — upload DIRECT et SIGNÉ vers
+   * Cloudinary depuis le navigateur : contourne la limite ~4,5 Mo des
+   * requêtes Vercel (les vrais magazines de 10-50 Mo passent enfin).
+   */
   uploadPdf: async (file: File) => {
-    const fd = new FormData();
-    fd.append('file', file);
+    // 1. Signature générée par notre serveur (le secret reste serveur)
     const headers: Record<string, string> = {};
     const token = getToken();
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    const res = await fetch('/api/admin/upload-pdf', { method: 'POST', headers, body: fd });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({ error: 'Erreur réseau' }));
-      throw new Error((body as { error?: string }).error || `Erreur ${res.status}`);
+    const signRes = await fetch('/api/admin/upload-pdf/sign', { headers });
+    if (!signRes.ok) {
+      const body = await signRes.json().catch(() => ({ error: 'Erreur réseau' }));
+      throw new Error((body as { error?: string }).error || `Signature impossible (${signRes.status})`);
     }
-    return (await res.json()) as { url: string; bytes: number };
+    const sign = (await signRes.json()) as {
+      cloudName: string; apiKey: string; timestamp: number; signature: string; folder: string;
+    };
+
+    // 2. Upload direct navigateur → Cloudinary (PDF = ressource raw)
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('api_key', sign.apiKey);
+    fd.append('timestamp', String(sign.timestamp));
+    fd.append('folder', sign.folder);
+    fd.append('signature', sign.signature);
+    const up = await fetch(`https://api.cloudinary.com/v1_1/${sign.cloudName}/auto/upload`, {
+      method: 'POST',
+      body: fd,
+    });
+    const body = (await up.json().catch(() => ({}))) as {
+      secure_url?: string;
+      bytes?: number;
+      error?: { message?: string };
+    };
+    if (!up.ok || !body.secure_url) {
+      throw new Error(body.error?.message || `Cloudinary a refusé le fichier (HTTP ${up.status})`);
+    }
+    return { url: body.secure_url, bytes: body.bytes ?? file.size };
   },
   updateMedia: (id: string, data: Partial<MediaItem>) => request<{ media: MediaItem }>(`/api/admin/media/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteMedia: (id: string) => request<{ ok: boolean }>(`/api/admin/media/${id}`, { method: 'DELETE' }),
@@ -386,7 +413,7 @@ export const adminApi = {
     request<{ partner: unknown }>(`/api/admin/partners/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deletePartner: (id: string) => request<{ ok: boolean }>(`/api/admin/partners/${id}`, { method: 'DELETE' }),
   shopCreateIssue: (data: Record<string, unknown>) => request<{ issue: import('./shopTypes').AdminIssue }>('/api/admin/shop/issues', { method: 'POST', body: JSON.stringify(data) }),
-  shopUpdateIssue: (id: string, data: Record<string, unknown>) => request<{ issue: import('./shopTypes').AdminIssue }>(`/api/admin/shop/issues/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  shopUpdateIssue: (id: string, data: Record<string, unknown>) => request<{ issue: import('./shopTypes').AdminIssue; preview?: { ok: boolean; pages: string[]; coverUrl?: string; error?: string } }>(`/api/admin/shop/issues/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   shopDeleteIssue: (id: string) => request<{ ok: boolean }>(`/api/admin/shop/issues/${id}`, { method: 'DELETE' }),
   shopPlans: () => request<{ plans: import('./shopTypes').AdminPlan[] }>('/api/admin/shop/plans'),
   shopCreatePlan: (data: Record<string, unknown>) => request<{ plan: import('./shopTypes').AdminPlan }>('/api/admin/shop/plans', { method: 'POST', body: JSON.stringify(data) }),

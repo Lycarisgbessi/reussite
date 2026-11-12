@@ -116,10 +116,36 @@ export function MagazineAdmin() {
     setBusy(true);
     try {
       const payload = { ...issueForm, title: issueForm.title.trim() };
-      if (editingIssue) await adminApi.shopUpdateIssue(editingIssue.id, payload);
-      else await adminApi.shopCreateIssue(payload);
-      toast({ title: editingIssue ? 'Numéro modifié' : 'Numéro créé', description: issueForm.title });
+      const res = editingIssue
+        ? await adminApi.shopUpdateIssue(editingIssue.id, payload)
+        : await adminApi.shopCreateIssue(payload);
+      const issueId = (res as { issue?: { id?: string } }).issue?.id || editingIssue?.id;
+      toast({ title: editingIssue ? 'Numéro enregistré' : 'Numéro créé', description: issueForm.title });
       setIssueDialog(false);
+
+      // Génération AUTOMATIQUE de l'aperçu et de la couverture depuis le PDF
+      // (route dédiée, jusqu'à une minute) — avec suivi visible.
+      if (issueId && issueForm.pdfUrl.trim() && issueForm.previewPages > 0) {
+        const GeneratingToast = { title: 'Génération de l’aperçu…', description: `Extraction des ${issueForm.previewPages} premières pages et de la couverture depuis le PDF (jusqu’à 1 minute).` };
+        toast({ ...GeneratingToast, duration: 30000 });
+        try {
+          const r = await adminApi.shopUpdateIssue(issueId, { regenPreview: true }) as {
+            preview?: { ok?: boolean; pages?: string[]; coverUrl?: string; error?: string };
+          };
+          const prev = r.preview;
+          if (prev?.ok) {
+            toast({
+              title: 'Aperçu généré ✓',
+              description: `${prev.pages?.length ?? 0} page(s) extraites du PDF — couverture ${prev.coverUrl ? 'récupérée automatiquement ✓' : 'conservée (verrouillée)'}.`,
+              duration: 9000,
+            });
+          } else if (prev?.error) {
+            toast({ variant: 'destructive', title: 'Aperçu impossible', description: prev.error, duration: 12000 });
+          }
+        } catch (e) {
+          toast({ variant: 'destructive', title: 'Aperçu impossible', description: e instanceof Error ? e.message : 'Réessayez via « Régénérer depuis le PDF ».', duration: 12000 });
+        }
+      }
       load();
     } catch (e) {
       handleErr(e, 'Enregistrement impossible.');
