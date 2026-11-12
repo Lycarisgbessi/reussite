@@ -406,7 +406,7 @@ function TrustPartners({ nativeFallback }: {
         <span className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-neutral-950 to-transparent" aria-hidden="true" />
         <div
           className="flex w-max items-center gap-14 px-8 partner-marquee group-hover:[animation-play-state:paused]"
-          style={{ animationDuration: `${Math.max(24, items.length * 8)}s` }}
+          style={{ animationDuration: `${Math.min(48, Math.max(16, items.length * 4))}s` }}
         >
           {doubled.map((p, i) => {
             const logo = p.logoUrl ? (
@@ -414,11 +414,11 @@ function TrustPartners({ nativeFallback }: {
                 src={p.logoUrl}
                 alt={p.name}
                 title={p.description || p.name}
-                className="h-12 w-auto max-w-[10rem] object-contain brightness-0 invert transition-all duration-500 hover:brightness-100 hover:invert-0 sm:h-14"
+                className="h-14 w-auto max-w-[11rem] object-contain opacity-60 grayscale transition-all duration-500 hover:opacity-100 hover:grayscale-0 sm:h-16"
                 loading="lazy"
               />
             ) : (
-              <span className="font-editorial text-xl font-bold text-neutral-400 transition-colors hover:text-white">
+              <span className="font-editorial text-lg font-bold uppercase tracking-wide text-neutral-500 transition-colors hover:text-white">
                 {p.name}
               </span>
             );
