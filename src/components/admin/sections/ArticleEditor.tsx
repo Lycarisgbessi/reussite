@@ -41,11 +41,69 @@ import {
   Eye, History, ImagePlus, X, Quote, Heading2, List as ListIcon,
   Type, Image as ImageIcon, Youtube, SquareDashed, Sparkles, Loader2,
   Undo2, Bold, Italic, Underline, Strikethrough, Highlighter, Link2,
-  ListOrdered, Languages, RefreshCw,
-} from 'lucide-react';
+  ListOrdered, Languages, RefreshCw,, FileUp} from 'lucide-react';
 import { wrapSelection, insertLink, renderInline } from '@/components/front/mag/richText';
 import { blocksToFluent, fluentToBlocks, fluentWordCount } from '@/lib/admin/fluentContent';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+
+/** HTML riche du presse-papiers (Word/web) → texte à marqueurs. */
+function richHtmlToFluent(html: string): string {
+  try {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const out: string[] = [];
+
+    const inline = (node: Node): string => {
+      if (node.nodeType === Node.TEXT_NODE) return (node.textContent || '').replace(/\s+/g, ' ');
+      if (node.nodeType !== Node.ELEMENT_NODE) return '';
+      const el = node as HTMLElement;
+      const inner = Array.from(el.childNodes).map(inline).join('');
+      const tag = el.tagName;
+      if (tag === 'B' || tag === 'STRONG') return inner.trim() ? `**${inner.trim()}**` : '';
+      if (tag === 'I' || tag === 'EM') return inner.trim() ? `*${inner.trim()}*` : '';
+      if (tag === 'U') return inner.trim() ? `__${inner.trim()}__` : '';
+      if (tag === 'STRIKE' || tag === 'S' || tag === 'DEL') return inner.trim() ? `~~${inner.trim()}~~` : '';
+      if (tag === 'A') {
+        const href = el.getAttribute('href') || '';
+        return href && inner.trim() ? `[${inner.trim()}](${href})` : inner;
+      }
+      if (tag === 'IMG') {
+        const src = el.getAttribute('src') || '';
+        const alt = el.getAttribute('alt') || '';
+        return src.startsWith('data:') ? '' : `![${alt}](${src})`;
+      }
+      if (tag === 'BR') return '
+';
+      return inner;
+    };
+
+    const walk = (el: HTMLElement) => {
+      const tag = el.tagName;
+      const txt = inline(el).trim();
+      if (tag === 'H1' || tag === 'H2') { if (txt) out.push('## ' + txt.replace(/\s+/g, ' ')); return; }
+      if (tag === 'H3' || tag === 'H4' || tag === 'H5') { if (txt) out.push('### ' + txt.replace(/\s+/g, ' ')); return; }
+      if (tag === 'BLOCKQUOTE') { if (txt) out.push('> ' + txt.replace(/\s+/g, ' ')); return; }
+      if (tag === 'UL' || tag === 'OL') {
+        Array.from(el.children).forEach((li, n) => {
+          const t = inline(li).trim();
+          if (t) out.push((tag === 'OL' ? `${n + 1}. ` : '- ') + t);
+        });
+        return;
+      }
+      if (tag === 'P' || tag === 'DIV') { if (txt) out.push(txt); return; }
+      if (txt && !el.querySelector('p,div,h1,h2,h3,h4,ul,ol,blockquote')) out.push(txt);
+      Array.from(el.children).forEach((c) => walk(c as HTMLElement));
+    };
+
+    Array.from(doc.body.children).forEach((c) => walk(c as HTMLElement));
+    // Nettoyage Word : lignes vides parasites, commentaires conditionnels
+    return out.map((l) => l.replace(/ /g, ' ').trim()).filter(Boolean).join('
+
+');
+  } catch {
+    return '';
+  }
+}
 
 // ═══════════════════════════════════════════════════════════════
 // FLUENT EDITOR — UNE SEULE zone de contenu pour tout l'article.
@@ -145,6 +203,21 @@ function FluentEditor({ value, onChange, onPickImage, blocksCount, words }: {
         ref={taRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onPaste={(e) => {
+          // Copier-coller RICHE (Word, web…) : le HTML devient des
+          // marqueurs (gras, titres, listes, images…) au même endroit.
+          const html = e.clipboardData.getData('text/html');
+          if (!html) return; // collage texte simple : comportement normal
+          e.preventDefault();
+          const fluent = richHtmlToFluent(html);
+          const ta = taRef.current;
+          const pos = ta ? ta.selectionEnd : value.length;
+          const glue = value === '' || value.endsWith('
+') ? '' : '
+
+';
+          onChange(value.slice(0, pos) + glue + fluent + value.slice(pos));
+        }}
         placeholder={`Rédigez tout l’article ici, sans gérer de blocs.
 
 Un simple paragraphe : sélectionnez du texte puis utilisez la barre (gras, italique, souligné, surligné, barré, lien).
@@ -382,7 +455,33 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
   const [content, setContent] = React.useState<ContentBlock[]>([newBlock('paragraph')]);
   // Éditeur fluide : texte unique représentant tout le contenu
   const [fluent, setFluent] = React.useState('');
+  // Import Word (.docx)
+  const docxInputRef = React.useRef<HTMLInputElement>(null);
+  const [importingDocx, setImportingDocx] = React.useState(false);
   const wordCount = React.useMemo(() => fluentWordCount(fluent), [fluent]);
+
+  // ── Import Word : analyse serveur → remplit titre/sous-titre/chapeau/corps ──
+  const importDocx = async (file: File) => {
+    setImportingDocx(true);
+    try {
+      const r = await adminApi.importDocx(file);
+      if (r.title) { setTitle(r.title); setSlugTouched(false); }
+      if (r.subtitle) setSubtitle(r.subtitle);
+      if (r.excerpt) setExcerpt(r.excerpt);
+      setFluent(r.content || '');
+      setContent(fluentToBlocks(r.content || ''));
+      setDirty(true);
+      toast({
+        title: 'Document Word importé ✓',
+        description: `Titre, chapeau et corps récupérés${r.images > 0 ? ` — ${r.images} image(s) transférée(s)` : ''}. Vérifiez et ajustez si besoin.`,
+        duration: 9000,
+      });
+    } catch (e) {
+      handleError(e, 'Import impossible.');
+    } finally {
+      setImportingDocx(false);
+    }
+  };
 
   // Réglages
   const [status, setStatus] = React.useState<ArticleStatus>('DRAFT');
@@ -774,6 +873,21 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           </Button>
           <Button variant="outline" size="sm" onClick={loadTranslations}>
             <Languages className="h-4 w-4" /> Traductions
+          </Button>
+          <input
+            ref={docxInputRef}
+            type="file"
+            accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (file) importDocx(file);
+            }}
+          />
+          <Button variant="outline" size="sm" disabled={importingDocx} onClick={() => docxInputRef.current?.click()}>
+            {importingDocx ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />}
+            Importer Word
           </Button>
           <Button size="sm" onClick={() => save()} disabled={saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

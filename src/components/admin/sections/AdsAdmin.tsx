@@ -13,6 +13,7 @@ import { useToast } from '@/hooks/use-toast';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { MediaPicker } from '../ui/MediaPicker';
 import { Field } from '../ui/Field';
+import { PlacementPreview } from '../ui/PlacementPreview';
 import { StatCard } from '../ui/StatCard';
 import { BarsChart } from '../ui/charts';
 import {
@@ -419,6 +420,7 @@ export function AdsAdmin() {
                 </Select>
               </Field>
               {selectedPlacement ? (
+                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_240px]">
                 <div className="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs leading-relaxed">
                   <p className="font-bold text-primary">Dimensions attendues : {selectedPlacement.format}px</p>
                   {selectedPlacement.key === 'NATIVE' ? (
@@ -461,6 +463,8 @@ export function AdsAdmin() {
                     <Code2 className="h-4 w-4" /> Code HTML
                   </Button>
                 </div>
+                <PlacementPreview placementKey={selectedPlacement.key} format={selectedPlacement.format} />
+              </div>
               </Field>
               {form.mode === 'video' ? (
                 <Field label="URL de la vidéo" hint="Lien direct vers un fichier .mp4 (lecture automatique en muet, clic = URL de destination).">
