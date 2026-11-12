@@ -180,13 +180,6 @@ export function Header() {  const bootstrap = useMagazineStore((s) => s.bootstra
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-            <a
-              href="#/admin"
-              className="ml-1.5 rounded px-1.5 py-0.5 opacity-70 transition-opacity hover:opacity-100"
-              title={t('nav.adminSpace')}
-            >
-              {t('nav.pro')}
-            </a>
           </div>
         </div>
       </div>
