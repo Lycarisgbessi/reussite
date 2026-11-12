@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
       const t = firstP ? firstP[1].replace(/<[^>]+>/g, '').trim() : '';
       if (t && t.length <= 120) {
         title = t;
-        rest = rest.replace(firstP[0], '');
+        rest = rest.replace(firstP![0], '');
       } else {
         title = file.name.replace(/\.docx$/i, '');
       }

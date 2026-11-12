@@ -24,8 +24,8 @@ import { ArrowDown, ArrowUp, Building2, Loader2, Pencil, Plus, Trash2, Handshake
 import { isAuthError } from '../ui/helpers';
 
 interface Partner {
-  id: string; name: string; role: string; bio: string; photoUrl: string;
-  twitter: string; linkedin: string; email: string; order: number; active: boolean;
+  id: string; name: string; logoUrl: string; url: string;
+  description: string; order: number; active: boolean;
 }
 
 const EMPTY = {
@@ -247,7 +247,7 @@ export function PartnerAdmin() {
             setToDelete(null);
           }
         }}
-        onCancel={() => setToDelete(null)}
+        onOpenChange={(o) => { if (!o) setToDelete(null); }}
       />
     </div>
   );

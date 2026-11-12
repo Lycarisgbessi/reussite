@@ -9,7 +9,7 @@ import type { SiteBootstrap, AdminUser } from './types';
 
 // ─── Routing par hash ──────────────────────────────────────────
 export interface Route {
-  view: 'home' | 'article' | 'category' | 'videos' | 'video' | 'podcasts' | 'search'
+  view: 'home' | 'article' | 'category' | 'videos' | 'video' | 'podcasts' | 'search' | 'equipe'
     | 'contact' | 'page' | 'newsletter' | 'announcers' | 'favorites' | 'shop' | 'admin';
   param: string;
   query: Record<string, string>;

@@ -181,6 +181,7 @@ export interface StaticPageItem {
   slug: string;
   title: string;
   content: string;
+  bannerUrl?: string;
   seoTitle: string;
   seoDescription: string;
   published: boolean;

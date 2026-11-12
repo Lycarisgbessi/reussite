@@ -250,7 +250,7 @@ export function TeamAdmin() {
             setToDelete(null);
           }
         }}
-        onCancel={() => setToDelete(null)}
+        onOpenChange={(o) => { if (!o) setToDelete(null); }}
       />
     </div>
   );
