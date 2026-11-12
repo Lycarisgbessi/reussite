@@ -21,7 +21,7 @@ import {
   Sun,
   Thermometer,
   Twitter,
-  Youtube, AtSign, Music2, MessageCircle, ShoppingBag} from 'lucide-react';
+  Youtube, AtSign, Music2, MessageCircle, ShoppingBag, Info, Users, Handshake, Play, Headphones, Megaphone, Heart} from 'lucide-react';
 import { navigate, useMagazineStore } from '@/lib/store';
 import { LOCALES, useFormatDate, useI18n } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
@@ -272,20 +272,21 @@ export function Header() {  const bootstrap = useMagazineStore((s) => s.bootstra
                   >
                     {t('nav.home')}
                   </a>
-                  <p className="mt-2 px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                  <div className="my-1 h-px bg-border" aria-hidden="true" />
+                  <p className="px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
                     Le magazine
                   </p>
                   <a
                     href="#/page/a-propos"
-                    className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary"
+                    className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary"
                   >
-                    À propos
+                    <Info className="size-4 text-primary" aria-hidden="true" /> À propos
                   </a>
                   <a
                     href="#/equipe"
-                    className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary"
+                    className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary"
                   >
-                    Notre équipe
+                    <Users className="size-4 text-primary" aria-hidden="true" /> Notre équipe
                   </a>
                   <a
                     href="#/"
@@ -300,9 +301,13 @@ export function Header() {  const bootstrap = useMagazineStore((s) => s.bootstra
                     }}
                     className="flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary"
                   >
-                    Nos partenaires
+                    <Handshake className="size-4 text-primary" aria-hidden="true" /> Nos partenaires
                   </a>
                   <p className="mt-2 px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                    Rubriques
+                  </p>
+                  <div className="my-1 h-px bg-border" aria-hidden="true" />
+                  <p className="px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
                     Rubriques
                   </p>
                   {roots.map((cat) =>
@@ -343,24 +348,35 @@ export function Header() {  const bootstrap = useMagazineStore((s) => s.bootstra
                       </a>
                     ),
                   )}
-                  <div className="my-2 h-px bg-border" aria-hidden="true" />
-                  <a href="#/videos" className="rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
-                    {t('nav.videos')}
+                  <div className="my-1.5 h-px bg-border" aria-hidden="true" />
+                  <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                    À découvrir
+                  </p>
+                  <a href="#/videos" className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
+                    <Play className="size-4 text-primary" aria-hidden="true" /> {t('nav.videos')}
                   </a>
-                  <a href="#/podcasts" className="rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
-                    {t('nav.podcasts')}
+                  <a href="#/podcasts" className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
+                    <Headphones className="size-4 text-primary" aria-hidden="true" /> {t('nav.podcasts')}
                   </a>
-                  <a href="#/shop" className="rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
-                    Boutique
+                  <a href="#/shop" className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
+                    <ShoppingBag className="size-4 text-primary" aria-hidden="true" /> Boutique — numéros
                   </a>
-                  <a href="#/favorites" className="rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
-                    {t('nav.favorites')}
+                  <a href="#/announcers" className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
+                    <Megaphone className="size-4 text-primary" aria-hidden="true" /> {t('nav.announcers')}
                   </a>
-                  <a href="#/announcers" className="rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
-                    {t('nav.announcers')}
+
+                  <div className="my-1.5 h-px bg-border" aria-hidden="true" />
+                  <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">
+                    Espace lecteur
+                  </p>
+                  <a href="#/newsletter" className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
+                    <Mail className="size-4 text-primary" aria-hidden="true" /> Newsletter
                   </a>
-                  <a href="#/contact" className="rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
-                    {t('nav.contact')}
+                  <a href="#/favorites" className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
+                    <Heart className="size-4 text-primary" aria-hidden="true" /> {t('nav.favorites')}
+                  </a>
+                  <a href="#/contact" className="flex items-center gap-2.5 rounded-md px-3 py-2.5 text-sm font-medium transition-colors hover:bg-secondary hover:text-primary">
+                    <MessageCircle className="size-4 text-primary" aria-hidden="true" /> {t('nav.contact')}
                   </a>
                   {/* Liens personnalisés du menu « header » gérés dans le
                       tableau de bord (Menus) — incohérence d'origine corrigée :

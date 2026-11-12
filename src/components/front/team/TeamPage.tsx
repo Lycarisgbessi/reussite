@@ -35,14 +35,21 @@ export function TeamPage() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10">
-      <header className="mb-10 text-center">
-        <p className="eyebrow text-primary">Qui sommes-nous</p>
-        <h1 className="font-editorial text-3xl font-bold sm:text-4xl">La rédaction Réussite</h1>
-        <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Des journalistes, analystes et créatifs convaincus que l’Afrique se raconte
-          mieux par ceux qui la bâtissent. Rencontrez les plumes derrière le magazine.
-        </p>
-        <span className="mx-auto mt-4 block h-1 w-16 rounded-full bg-primary" aria-hidden="true" />
+      <header className="mb-10">
+        <div className="text-center">
+          <p className="eyebrow text-primary">Qui sommes-nous</p>
+          <h1 className="font-editorial text-3xl font-bold sm:text-4xl">La rédaction Réussite</h1>
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+            Des journalistes, analystes et créatifs convaincus que l’Afrique se raconte
+            mieux par ceux qui la bâtissent. Rencontrez les plumes derrière le magazine.
+          </p>
+          <span className="mx-auto mt-4 block h-1 w-16 rounded-full bg-primary" aria-hidden="true" />
+        </div>
+        {team && team.length > 0 ? (
+          <p className="mt-4 text-center text-xs font-medium text-muted-foreground">
+            {team.length} membre{team.length > 1 ? 's' : ''} de l’équipe
+          </p>
+        ) : null}
       </header>
 
       {error ? (
@@ -68,7 +75,7 @@ export function TeamPage() {
           </p>
         </div>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
           {team.map((m, i) => (
             <motion.article
               key={m.id}
@@ -76,9 +83,9 @@ export function TeamPage() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: (i % 3) * 80 }}
-              className="group overflow-hidden rounded-2xl border bg-card shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl hover:shadow-primary/10"
+              className="group flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/10"
             >
-              <div className="relative aspect-[4/3] overflow-hidden bg-secondary">
+              <div className="relative aspect-[4/5] overflow-hidden bg-secondary">
                 {m.photoUrl ? (
                   <SmartImage
                     src={m.photoUrl}
@@ -92,17 +99,18 @@ export function TeamPage() {
                   </div>
                 )}
                 {m.role ? (
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-4 pb-2.5 pt-8 text-[11px] font-bold uppercase tracking-wider text-white">
+                  <span className="absolute bottom-2.5 left-1/2 max-w-[92%] -translate-x-1/2 truncate rounded-full bg-primary/95 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-lg">
                     {m.role}
                   </span>
                 ) : null}
               </div>
-              <div className="p-5">
-                <h2 className="font-editorial text-lg font-bold leading-tight">{m.name}</h2>
+              <div className="flex flex-1 flex-col p-4 sm:p-5">
+                <h2 className="text-center font-editorial text-base font-bold leading-tight sm:text-lg">{m.name}</h2>
+                <span className="mx-auto mt-1.5 block h-0.5 w-8 rounded-full bg-primary/60" aria-hidden="true" />
                 {m.bio ? (
-                  <p className="mt-2 text-[13px] leading-relaxed text-muted-foreground">{m.bio}</p>
+                  <p className="mt-2.5 line-clamp-3 text-center text-[12.5px] leading-relaxed text-muted-foreground sm:text-[13px]">{m.bio}</p>
                 ) : null}
-                <div className="mt-3 flex items-center gap-1.5">
+                <div className="mt-auto flex items-center justify-center gap-2 pt-3">
                   {m.twitter ? (
                     <a href={m.twitter} target="_blank" rel="noopener noreferrer" aria-label={`X (Twitter) de ${m.name}`}
                       className="flex size-8 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:border-primary hover:text-primary">

@@ -11,6 +11,9 @@ import type { StaticPageItem } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import { Field } from '../ui/Field';
+import { WysiwygEditor } from '../ui/WysiwygEditor';
+import { fluentToBlocks } from '@/lib/admin/fluentContent';
+import type { ContentBlock } from '@/lib/types';
 import { DataTable, type Column } from '../ui/DataTable';
 import { slugify, formatDate, isAuthError } from '../ui/helpers';
 
@@ -50,6 +53,9 @@ export function PagesAdmin() {
   const [editorOpen, setEditorOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<StaticPageItem | null>(null);
   const [form, setForm] = React.useState({ ...EMPTY_FORM });
+  // Contenu de la page en blocs (éditeur WYSIWYG) — accepte le JSON
+  // existant, les anciens marqueurs, ou le texte simple.
+  const [contentBlocks, setContentBlocks] = React.useState<ContentBlock[]>([]);
   const [deleteTarget, setDeleteTarget] = React.useState<StaticPageItem | null>(null);
 
   const load = React.useCallback(async () => {
@@ -70,6 +76,7 @@ export function PagesAdmin() {
   const openCreate = () => {
     setEditing(null);
     setForm({ ...EMPTY_FORM });
+    setContentBlocks([{ id: `blk-${Date.now()}`, type: 'paragraph', text: '' }]);
     setEditorOpen(true);
   };
 
@@ -79,6 +86,8 @@ export function PagesAdmin() {
       title: p.title, slug: p.slug, slugTouched: true, content: p.content,
       seoTitle: p.seoTitle, seoDescription: p.seoDescription, published: p.published,
     });
+    // Conversion du contenu existant (JSON / marqueurs / texte) en blocs
+    setContentBlocks(parsePageContent(p.content));
     setEditorOpen(true);
   };
 
@@ -250,15 +259,13 @@ export function PagesAdmin() {
                 />
               </Field>
             </div>
-            <Field
-              label="Contenu"
-              hint="Markdown léger : sautez une ligne entre les paragraphes. « ## Titre » pour un titre, « ### Sous-titre », « - élément » pour une liste, **gras**."
-            >
-              <Textarea
-                value={form.content}
-                onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
-                className="min-h-[320px] font-mono text-[13px] leading-relaxed"
-                placeholder={'Introduction de la page.\n\n## Première section\n\nVotre texte ici.\n\n- Point un\n- Point deux'}
+            <Field label="Contenu de la page" hint="Mise en forme directe (comme Word) : titres, gras, listes, images de la médiathèque, vidéos — tout s'affiche tel que le visiteur le verra.">
+              <WysiwygEditor
+                blocks={contentBlocks}
+                onChange={(blocks) => {
+                  setContentBlocks(blocks);
+                  setForm((f) => ({ ...f, content: JSON.stringify(blocks) }));
+                }}
               />
             </Field>
             <p className="flex items-start gap-1.5 rounded-md bg-muted/60 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
@@ -301,4 +308,20 @@ export function PagesAdmin() {
     </div>
     </>
   );
+}
+
+
+/** Contenu d'une page → blocs : JSON (WYSIWYG), marqueurs ou texte. */
+function parsePageContent(content: string | undefined | null): ContentBlock[] {
+  const raw = (content || '').trim();
+  if (!raw) return [{ id: `blk-${Date.now()}`, type: 'paragraph', text: '' }];
+  if (raw.startsWith('[')) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]?.type) {
+        return parsed as ContentBlock[];
+      }
+    } catch { /* fallback */ }
+  }
+  return fluentToBlocks(raw);
 }
