@@ -5,7 +5,7 @@
 // populaires), blocs thématiques, vidéos, podcasts, partenaires,
 // CTA newsletter. Chargement paginé « Plus d'articles ».
 // ═══════════════════════════════════════════════════════════════
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock3, Headphones, Loader2, Mail, Play, Users , ChevronRight , Mic, Handshake } from 'lucide-react';
 import { publicApi } from '@/lib/api';
 import { useMagazineStore } from '@/lib/store';
@@ -341,6 +341,42 @@ export function HomePage() {
 
 
 
+
+// ─── Marquee JS déterministe : requestAnimationFrame, vitesse en
+//     pixels/seconde, boucle par duplication. Aucune dépendance CSS. ───
+function useLogoMarquee(pixelsPerSecond: number) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const pausedRef = useRef(false);
+  const offsetRef = useRef(0);
+
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      const el = trackRef.current;
+      if (el) {
+        const half = el.scrollWidth / 2;
+        if (half > 0) {
+          if (!pausedRef.current) offsetRef.current = (offsetRef.current + pixelsPerSecond * dt) % half;
+          el.style.transform = `translate3d(${-offsetRef.current}px,0,0)`;
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [pixelsPerSecond]);
+
+  const bind = {
+    ref: trackRef,
+    onMouseEnter: () => { pausedRef.current = true; },
+    onMouseLeave: () => { pausedRef.current = false; },
+  };
+  return bind;
+}
+
 // ─── Mur de partenaires « Ils nous font confiance » (fond noir,
 //     logos blancs au défilement, couleur au survol) — alimenté par
 //     le dashboard (section Partenaires), repli sur les campagnes
@@ -372,6 +408,8 @@ function TrustPartners({ nativeFallback }: {
 
   // Défilement lent et majestueux : liste doublée pour la boucle
   const doubled = [...items, ...items];
+  // Vitesse constante : 40 px/s, pause au survol
+  const marquee = useLogoMarquee(40);
 
   return (
     <section id="partenaires" aria-label="Nos partenaires" className="relative -mx-4 mt-12 overflow-hidden bg-neutral-950 py-12 text-white sm:py-14">
@@ -400,13 +438,13 @@ function TrustPartners({ nativeFallback }: {
         </div>
       </div>
 
-      {/* Défilé de logos — blancs, couleur au survol */}
-      <div className="group relative" role="region" aria-label="Logos des partenaires">
+      {/* Défilé de logos — moteur JS (rAF), gris → couleur au survol */}
+      <div className="relative overflow-hidden" role="region" aria-label="Logos des partenaires">
         <span className="pointer-events-none absolute inset-y-0 left-0 z-10 w-24 bg-gradient-to-r from-neutral-950 to-transparent" aria-hidden="true" />
         <span className="pointer-events-none absolute inset-y-0 right-0 z-10 w-24 bg-gradient-to-l from-neutral-950 to-transparent" aria-hidden="true" />
         <div
-          className="flex w-max items-center gap-14 px-8 partner-marquee group-hover:[animation-play-state:paused]"
-          style={{ animationDuration: `${Math.min(48, Math.max(16, items.length * 4))}s` }}
+          {...marquee}
+          className="flex w-max items-center gap-14 px-8 will-change-transform"
         >
           {doubled.map((p, i) => {
             const logo = p.logoUrl ? (
