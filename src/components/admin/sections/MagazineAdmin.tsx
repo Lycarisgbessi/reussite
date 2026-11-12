@@ -436,6 +436,15 @@ export function MagazineAdmin() {
                           toast({ variant: 'destructive', title: 'Format invalide', description: 'Seuls les fichiers PDF sont acceptés.' });
                           return;
                         }
+                        if (file.size > 10 * 1024 * 1024) {
+                          toast({
+                            variant: 'destructive',
+                            title: 'PDF trop volumineux pour Cloudinary (> 10 Mo)',
+                            description: 'Hébergez le PDF sur Google Drive (partage public) et collez le lien dans le champ ci-dessous — tout le pipeline (aperçu + couverture) fonctionne aussi bien.',
+                            duration: 15000,
+                          });
+                          return;
+                        }
                         setUploadingPdf(true);
                         adminApi.uploadPdf(file)
                           .then((r) => {
