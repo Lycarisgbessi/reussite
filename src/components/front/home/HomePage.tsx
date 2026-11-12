@@ -401,6 +401,9 @@ function TrustPartners({ nativeFallback }: {
     return () => { cancelled = true; };
   }, []);
 
+  // Hook AVANT tout retour conditionnel (ordre des hooks invariable)
+  const marquee = useLogoMarquee(40);
+
   const items = useFallback
     ? nativeFallback.map((c) => ({ id: c.id, name: c.advertiser || 'Partenaire', logoUrl: c.imageUrl, url: c.targetUrl, description: '' }))
     : partners;
@@ -408,8 +411,6 @@ function TrustPartners({ nativeFallback }: {
 
   // Défilement lent et majestueux : liste doublée pour la boucle
   const doubled = [...items, ...items];
-  // Vitesse constante : 40 px/s, pause au survol
-  const marquee = useLogoMarquee(40);
 
   return (
     <section id="partenaires" aria-label="Nos partenaires" className="relative -mx-4 mt-12 overflow-hidden bg-neutral-950 py-12 text-white sm:py-14">
