@@ -175,7 +175,7 @@ export function PartnerAdmin() {
             <Field label="Nom du partenaire" required>
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Ex : Orange Guinée" />
             </Field>
-            <Field label="Logo" hint="PNG transparent ou fond clair, carré de préférence — affiché en blanc/noir et blanc puis en couleur au survol.">
+            <Field label="Logo" hint="PNG transparent ou fond clair, carré de préférence — affiché directement dans ses couleurs, avec un léger zoom au survol.">
               <div className="flex items-center gap-3">
                 {form.logoUrl ? (
                   <img src={form.logoUrl} alt="" className="size-16 rounded-lg border bg-secondary object-contain p-1" />

@@ -56,6 +56,15 @@ export function ContactPage() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
 
+  // Titre, accroche, sujets et carte — pilotés depuis Réglages → Contact
+  const introTitle = settings?.contactIntroTitle || 'Contactez la rédaction';
+  const introText = settings?.contactIntroText || '';
+  const subjectList = (settings?.contactSubjects || '')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const contactMapUrl = settings?.contactMapUrl || '';
+
   const socials = [
     { key: 'facebook', url: settings?.facebook, Icon: Facebook, label: 'Facebook' },
     { key: 'twitter', url: settings?.twitter, Icon: Twitter, label: 'X (Twitter)' },
@@ -109,10 +118,10 @@ export function ContactPage() {
     <div className="mx-auto max-w-6xl px-4 py-10">
       <header className="mb-8">
         <p className="eyebrow text-primary">{t('contact.eyebrow')}</p>
-        <h1 className="font-editorial text-3xl font-bold sm:text-4xl">{t('contact.title')}</h1>
-        <p className="mt-2 max-w-2xl text-sm text-muted-foreground sm:text-base">
-          {t('contact.intro')}
-        </p>
+        <h1 className="font-editorial text-3xl font-bold sm:text-4xl">{introTitle}</h1>
+        {introText ? (
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">{introText}</p>
+        ) : null}
       </header>
 
       <div className="grid gap-8 lg:grid-cols-5">
@@ -157,11 +166,13 @@ export function ContactPage() {
                     <SelectValue placeholder={t('contact.subjectPlaceholder')} />
                   </SelectTrigger>
                   <SelectContent>
-                    {SUBJECT_KEYS.map((s) => (
-                      <SelectItem key={s} value={t(s)}>
-                        {t(s)}
-                      </SelectItem>
-                    ))}
+                    {subjectList.length > 0
+                ? subjectList.map((subj) => (
+                    <SelectItem key={subj} value={subj}>{subj}</SelectItem>
+                  ))
+                : SUBJECT_KEYS.map((k) => (
+                    <SelectItem key={k} value={t(k)}>{t(k)}</SelectItem>
+                  ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -253,6 +264,22 @@ export function ContactPage() {
           </Card>
         </div>
       </div>
+
+      {contactMapUrl ? (
+        <section aria-label="Nous trouver" className="mt-10">
+          <h2 className="font-editorial text-xl font-bold">Nous trouver</h2>
+          <div className="mt-4 overflow-hidden rounded-xl border">
+            <iframe
+              src={contactMapUrl}
+              title="Carte — Réussite Magazine"
+              className="h-72 w-full"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              allowFullScreen
+            />
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

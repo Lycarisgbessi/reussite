@@ -314,6 +314,12 @@ export interface SiteSettings {
   /** Téléphones additionnels (champ libre). */
   contactPhone2: string;
   contactPhone3: string;
+  /** Page contact : titre, texte d'accroche, sujets et carte — pilotés depuis Réglages. */
+  contactIntroTitle: string;
+  contactIntroText: string;
+  contactSubjects: string; // un sujet par ligne
+  contactMapUrl: string; // URL embed Google Maps (iframe src)
+
   seoTitle: string;
   seoDescription: string;
   ogImage: string;

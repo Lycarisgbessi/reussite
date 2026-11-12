@@ -198,6 +198,18 @@ export function SettingsAdmin() {
               <Input value={settings.contactPhone2} onChange={(e) => patch({ contactPhone2: e.target.value })} placeholder="Autre numéro (optionnel) — +224 …" className="mt-2" />
               <Input value={settings.contactPhone3} onChange={(e) => patch({ contactPhone3: e.target.value })} placeholder="Encore un numéro (optionnel)" className="mt-2" />
             </Field>
+            <Field label="Titre de la page Contact" hint="Le grand titre affiché en haut de la page contact publique.">
+              <Input value={settings.contactIntroTitle || ''} onChange={(e) => patch({ contactIntroTitle: e.target.value })} placeholder="Contactez la rédaction" />
+            </Field>
+            <Field label="Texte d'accroche (page contact)" hint="2-3 phrases sous le titre. Laissez vide pour masquer.">
+              <Textarea value={settings.contactIntroText || ''} onChange={(e) => patch({ contactIntroText: e.target.value })} className="min-h-16 text-sm" placeholder="Une question, une information à nous transmettre…" />
+            </Field>
+            <Field label="Sujets du formulaire de contact" hint="Un sujet par ligne — c'est la liste déroulante du formulaire.">
+              <Textarea value={settings.contactSubjects || ''} onChange={(e) => patch({ contactSubjects: e.target.value })} className="min-h-20 font-mono text-xs" placeholder={"Demande d'information\nProposition d'article\nPartenariat"} />
+            </Field>
+            <Field label="Carte Google Maps (optionnel)" hint="Collez l'URL d'intégration Google Maps (Maps → Partager → Intégrer une carte → copiez le lien src de l'iframe).">
+              <Input value={settings.contactMapUrl || ''} onChange={(e) => patch({ contactMapUrl: e.target.value })} placeholder="https://www.google.com/maps/embed?pb=…" />
+            </Field>
           </div>
           <Field label="Adresse">
             <div className="relative">

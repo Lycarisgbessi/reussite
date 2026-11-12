@@ -507,9 +507,9 @@ export function AdsAdmin() {
                 <Field label="Poids de rotation" hint="Poids élevé = diffusion plus fréquente (1 à 10).">
                   <Input type="number" min={1} max={10} value={form.weight} onChange={(e) => setForm({ ...form, weight: Math.max(1, Number(e.target.value) || 1) })} />
                 </Field>
-                <Field label="Ciblage appareil">
+                <Field label="Afficher sur" hint="Tous = ordinateurs et téléphones. Choisissez un type si votre produit cible un public précis.">
                   <Select value={form.deviceTargeting} onValueChange={(v) => setForm({ ...form, deviceTargeting: v as AdCampaign['deviceTargeting'] })}>
-                    <SelectTrigger aria-label="Ciblage appareil"><SelectValue /></SelectTrigger>
+                    <SelectTrigger aria-label="Afficher sur"><SelectValue /></SelectTrigger><SelectValue /></SelectTrigger>
                     <SelectContent>
                       <SelectItem value="ALL">Tous les écrans</SelectItem>
                       <SelectItem value="MOBILE">Mobile uniquement</SelectItem>

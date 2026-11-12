@@ -683,11 +683,11 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           </Button>
           <Button size="sm" onClick={() => save()} disabled={saving}>
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Enregistrer
+            Enregistrer le brouillon
           </Button>
           {status !== 'PUBLISHED' ? (
             <Button size="sm" className="bg-emerald-600 text-white hover:bg-emerald-700" onClick={handlePublish} disabled={saving || publishing}>
-              <UploadCloud className="h-4 w-4" /> Publier
+              <UploadCloud className="h-4 w-4" /> Publier maintenant
             </Button>
           ) : null}
         </div>
@@ -696,6 +696,22 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         {/* ═══ Colonne contenu ═══ */}
         <div className="min-w-0 space-y-5">
+          {/* Guide Premiers pas — repliable, pour le rédacteur débutant */}
+          <details className="rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-[13px] leading-relaxed">
+            <summary className="cursor-pointer select-none font-bold text-primary">
+              ✨ Premiers pas — comment publier un article en 3 minutes
+            </summary>
+            <ol className="mt-2.5 space-y-1.5 text-foreground/80">
+              <li><strong>1.</strong> Tapez votre <strong>titre</strong> ci-dessous (obligatoire).</li>
+              <li><strong>2.</strong> Rédigez dans la grande zone — la mise en forme est <strong>directe</strong> (Ctrl+B = gras, bouton 🖼️ = image, ▶ = vidéo YouTube).
+                <br /><span className="text-[12px] text-muted-foreground">Ou <strong>Importez votre document Word</strong> (bouton en haut) : tout arrive automatiquement !</span></li>
+              <li><strong>3.</strong> Choisissez une <strong>catégorie</strong> (panneau de droite), puis cliquez <strong>« Publier maintenant »</strong> — c'est en ligne !</li>
+            </ol>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              « Enregistrer le brouillon » garde sans publier. « Publier maintenant » met en ligne immédiatement.
+            </p>
+          </details>
+
           <input
             value={title}
             onChange={(e) => handleTitleChange(e.target.value)}

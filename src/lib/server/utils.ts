@@ -563,6 +563,7 @@ const BOOLEAN_SETTINGS = new Set<string>([
   'adsInArticleEnabled', 'adsFooterEnabled', 'adsStickyMobileEnabled', 'adsNativeEnabled',
   'adsInterstitialEnabled', 'shareButtonsAnimated',
 ]);
+const STRING_SETTINGS_LIST = ['contactIntroTitle', 'contactIntroText', 'contactSubjects', 'contactMapUrl'];
 const NUMBER_SETTINGS = new Set<string>(['newsletterPopupDelay', 'newsletterPopupScroll']);
 
 export const DEFAULT_SETTINGS: SiteSettings = {
@@ -582,6 +583,10 @@ export const DEFAULT_SETTINGS: SiteSettings = {
   tiktok: '',
   contactPhone2: '',
   contactPhone3: '',
+  contactIntroTitle: 'Contactez la rédaction',
+  contactIntroText: 'Une question, une information à nous transmettre, un article à proposer ? Nous vous répondons sous 48 h.',
+  contactSubjects: "Demande d'information\nProposition d'article\nPartenariat / publicité\nRéabonnement boutique\nAutre",
+  contactMapUrl: '',
   seoTitle: 'Réussite Magazine — Entrepreneuriat, Business & Innovation',
   seoDescription:
     'Le magazine digital des entrepreneurs : stratégies, financement, management, startups et intelligence artificielle.',
