@@ -453,7 +453,7 @@ function TrustPartners({ nativeFallback }: {
                 src={p.logoUrl}
                 alt={p.name}
                 title={p.description || p.name}
-                className="h-14 w-auto max-w-[11rem] object-contain opacity-60 grayscale transition-all duration-500 hover:opacity-100 hover:grayscale-0 sm:h-16"
+                className="h-14 w-auto max-w-[11rem] object-contain opacity-90 transition-all duration-500 hover:opacity-100 hover:-translate-y-1 sm:h-16"
                 loading="lazy"
               />
             ) : (
