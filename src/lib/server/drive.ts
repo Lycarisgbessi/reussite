@@ -18,21 +18,61 @@ export function directFileUrl(url: string): string {
   }
 }
 
-/** Récupère les octets d'un fichier (Drive → direct, redirections suivies). */
+/** Récupère les octets d'un fichier (Drive → direct, redirections suivies).
+ * Stratégie : 3 URLs de repli pour contourner la page de confirmation
+ * anti-virus de Google Drive sur les fichiers volumineux (> 25 Mo). */
 export async function fetchFileBytes(url: string): Promise<{ buffer: Buffer; bytes: number }> {
-  const upstream = await fetch(directFileUrl(url), {
-    redirect: 'follow',
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ReussiteMagazine/1.0)' },
-  });
-  if (!upstream.ok) {
-    throw new Error(`Téléchargement impossible (HTTP ${upstream.status}) — vérifiez que le partage est public.`);
+  const fileId = extractDriveId(url);
+  const urls: string[] = [];
+
+  if (fileId) {
+    // URLs Drive par ordre de fiabilité (contournement de l'interstitiel)
+    urls.push(`https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`);
+    urls.push(`https://drive.google.com/uc?export=download&id=${fileId}&confirm=t`);
+    urls.push(`https://drive.google.com/uc?export=download&id=${fileId}`);
   }
-  const buffer = Buffer.from(await upstream.arrayBuffer());
-  // Page HTML = interstitiel Drive, pas un PDF
-  const isHtml = buffer.length > 20
-    && (buffer[0] === 0x3c /* '<' */ || buffer.subarray(0, 200).toString('utf8').includes('<!DOCTYPE'));
-  if (isHtml) {
-    throw new Error('Le fichier partagé renvoie une page HTML (confirmation Drive) — le partage doit être « Toute personne disposant du lien ». Les fichiers trop volumineux peuvent nécessiter un hébergement direct.');
+  urls.push(directFileUrl(url)); // URL telle quelle (Cloudinary, etc.)
+
+  let lastError = '';
+  for (const tryUrl of urls) {
+    try {
+      const upstream = await fetch(tryUrl, {
+        redirect: 'follow',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'Accept': 'application/pdf,*/*',
+        },
+      });
+      if (!upstream.ok) {
+        lastError = `HTTP ${upstream.status}`;
+        continue;
+      }
+      const buffer = Buffer.from(await upstream.arrayBuffer());
+      // Vérifier que c'est bien un fichier binaire (pas une page HTML)
+      const isHtml = buffer.length > 50
+        && (buffer[0] === 0x3c /* '<' */
+          || buffer.subarray(0, 300).toString('utf8').toLowerCase().includes('<!doctype html')
+          || buffer.subarray(0, 300).toString('utf8').toLowerCase().includes('<html'));
+      if (isHtml) {
+        lastError = 'Page de confirmation Drive (HTML)';
+        continue;
+      }
+      if (buffer.length < 100) {
+        lastError = `Fichier trop petit (${buffer.length} octets)`;
+        continue;
+      }
+      return { buffer, bytes: buffer.length };
+    } catch (e) {
+      lastError = e instanceof Error ? e.message : 'Erreur réseau';
+    }
   }
-  return { buffer, bytes: buffer.length };
+  throw new Error(`Téléchargement impossible (${lastError}) — vérifiez que le partage est « Toute personne disposant du lien ». Les fichiers de plus de 25 Mo sur Drive nécessitent parfois un hébergement direct (Cloudinary ≤ 10 Mo, ou réduisez la taille du PDF).`);
+}
+
+/** Extrait l'ID d'un fichier Google Drive depuis son URL. */
+function extractDriveId(url: string): string | null {
+  const m = url.match(/drive\.google\.com\/file\/d\/([^/?#]+)/)
+    || url.match(/[?&]id=([^&#]+)/)
+    || url.match(/drive\.google\.com\/open\?id=([^&#]+)/);
+  return m ? m[1] : null;
 }
