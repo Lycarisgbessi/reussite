@@ -1,112 +1,118 @@
-// ═══════════════════════════════════════════════════════════════
-// SERVICE WORKER — Réussite Magazine
-// • Precache du coquille SPA (offline de base)
-// • Cache-first : images / fonts / statique
-// • Network-first : pages & API (toujours frais si en ligne)
-// • Web Push : notifications des nouvelles publications
-// ═══════════════════════════════════════════════════════════════
-const VERSION = 'reussite-v5'; // bump = purge de TOUS les anciens caches chez chaque visiteur
-const SHELL_CACHE = `${VERSION}-shell`;
-const STATIC_CACHE = `${VERSION}-static`;
-const RUNTIME_CACHE = `${VERSION}-runtime`;
+// SERVICE WORKER - Reussite Magazine v6
+// FIX DEFINITIF: JS/CSS/HTML = network-first (toujours la derniere version)
+// Images/fonts = cache-first (sur car immuable)
+var VERSION = 'reussite-v6';
+var MEDIA_CACHE = VERSION + '-media';
+var CODE_CACHE = VERSION + '-code';
+var RUNTIME_CACHE = VERSION + '-runtime';
 
-const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
-
-self.addEventListener('install', (event) => {
+self.addEventListener('install', function(event) {
+  self.skipWaiting();
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting()),
+    caches.open(MEDIA_CACHE).then(function(cache) {
+      return cache.addAll(['/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png']);
+    })
   );
 });
 
-self.addEventListener('activate', (event) => {
+self.addEventListener('activate', function(event) {
   event.waitUntil(
-    caches
-      .keys()
-      .then((keys) =>
-        Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k))),
-      )
-      .then(() => self.clients.claim()),
+    caches.keys().then(function(keys) {
+      var toDelete = keys.filter(function(k) { return k.indexOf(VERSION) !== 0; });
+      return Promise.all(toDelete.map(function(k) { return caches.delete(k); }));
+    }).then(function() {
+      return self.clients.claim();
+    }).then(function() {
+      return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    }).then(function(clients) {
+      clients.forEach(function(client) {
+        if ('navigate' in client) { client.navigate(client.url); }
+      });
+    })
   );
 });
 
-function isStatic(url) {
-  return (
-    url.pathname.startsWith('/images/') ||
-    url.pathname.startsWith('/icons/') ||
-    url.pathname.startsWith('/_next/static/') ||
-    /\.(png|jpe?g|webp|gif|avif|svg|woff2?|mp3|mp4|css|js)$/i.test(url.pathname)
-  );
+function isMedia(pathname) {
+  return pathname.indexOf('/images/') === 0 ||
+         pathname.indexOf('/icons/') === 0 ||
+         /\.(png|jpe?g|webp|gif|avif|svg|woff2?|mp3|mp4|ico)$/i.test(pathname);
 }
 
-self.addEventListener('fetch', (event) => {
-  const { request } = event;
-  if (request.method !== 'GET') return;
-  const url = new URL(request.url);
+function isCodeOrPage(pathname) {
+  return pathname.indexOf('/_next/static/') === 0 ||
+         /\.(js|css|mjs)$/i.test(pathname);
+}
+
+self.addEventListener('fetch', function(event) {
+  var req = event.request;
+  if (req.method !== 'GET') return;
+  var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Le proxy audio et les API d'écriture ne passent jamais par le cache.
-  if (url.pathname.startsWith('/api/audio-proxy')) return;
-  // API back-office & auth : JAMAIS de cache (données privées).
-  if (url.pathname.startsWith('/api/admin') || url.pathname.startsWith('/api/auth')) {
-    return; // network-only, sans repli
-  }
 
-  // Statique & images : cache-first (performance)
-  if (isStatic(url)) {
+  if (url.pathname.indexOf('/api/audio-proxy') === 0) return;
+  if (url.pathname.indexOf('/api/admin') === 0) return;
+  if (url.pathname.indexOf('/api/auth') === 0) return;
+  if (url.pathname.indexOf('/api/push') === 0) return;
+  if (url.pathname.indexOf('/api/webhooks') === 0) return;
+
+  if (isMedia(url.pathname)) {
     event.respondWith(
-      caches.match(request).then(
-        (hit) =>
-          hit ||
-          fetch(request).then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              caches.open(STATIC_CACHE).then((c) => c.put(request, copy));
-            }
-            return res;
-          }),
-      ),
+      caches.match(req).then(function(hit) {
+        if (hit) return hit;
+        return fetch(req).then(function(res) {
+          if (res.ok) {
+            var copy = res.clone();
+            caches.open(MEDIA_CACHE).then(function(c) { c.put(req, copy); });
+          }
+          return res;
+        });
+      })
     );
     return;
   }
 
-  // API publique : network-first avec repli cache court
-  if (url.pathname.startsWith('/api/')) {
+  if (isCodeOrPage(url.pathname) || req.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(RUNTIME_CACHE).then((c) => c.put(request, copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match(request)),
+      fetch(req).then(function(res) {
+        if (res.ok) {
+          var copy = res.clone();
+          caches.open(CODE_CACHE).then(function(c) { c.put(req, copy); });
+        }
+        return res;
+      }).catch(function() {
+        return caches.match(req).then(function(hit) {
+          return hit || caches.match('/');
+        });
+      })
     );
     return;
   }
 
-  // Navigation (SPA) : network-first, coquille en repli hors-ligne
-  if (request.mode === 'navigate') {
+  if (url.pathname.indexOf('/api/') === 0) {
     event.respondWith(
-      fetch(request)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(SHELL_CACHE).then((c) => c.put('/', copy));
-          }
-          return res;
-        })
-        .catch(() => caches.match('/')),
+      fetch(req).then(function(res) {
+        if (res.ok) {
+          var copy = res.clone();
+          caches.open(RUNTIME_CACHE).then(function(c) { c.put(req, copy); });
+        }
+        return res;
+      }).catch(function() {
+        return caches.match(req);
+      })
     );
+    return;
   }
 });
 
-// ─── Web Push ──────────────────────────────────────────────────
-self.addEventListener('push', (event) => {
-  let data = { title: 'Réussite Magazine', body: 'Nouvelle publication disponible.', url: '/' };
+self.addEventListener('push', function(event) {
+  var data = { title: 'Reussite Magazine', body: 'Nouvelle publication disponible.', url: '/' };
   try {
-    if (event.data) data = { ...data, ...event.data.json() };
+    if (event.data) {
+      var parsed = event.data.json();
+      for (var k in parsed) { data[k] = parsed[k]; }
+    }
   } catch (e) {
-    if (event.data) data.body = event.data.text();
+    if (event.data) { data.body = event.data.text(); }
   }
   event.waitUntil(
     self.registration.showNotification(data.title, {
@@ -115,23 +121,26 @@ self.addEventListener('push', (event) => {
       badge: '/icons/icon-192.png',
       tag: data.tag || 'reussite-publish',
       data: { url: data.url },
-      vibrate: [80, 40, 80],
-    }),
+      vibrate: [80, 40, 80]
+    })
   );
 });
 
-self.addEventListener('notificationclick', (event) => {
+self.addEventListener('notificationclick', function(event) {
   event.notification.close();
-  const target = (event.notification.data && event.notification.data.url) || '/';
+  var target = '/';
+  if (event.notification.data && event.notification.data.url) {
+    target = event.notification.data.url;
+  }
   event.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
-      for (const client of clients) {
-        if ('focus' in client) {
-          client.navigate(target);
-          return client.focus();
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clients) {
+      for (var i = 0; i < clients.length; i++) {
+        if ('focus' in clients[i]) {
+          clients[i].navigate(target);
+          return clients[i].focus();
         }
       }
       return self.clients.openWindow(target);
-    }),
+    })
   );
 });
