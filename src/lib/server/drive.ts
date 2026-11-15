@@ -66,7 +66,14 @@ export async function fetchFileBytes(url: string): Promise<{ buffer: Buffer; byt
       lastError = e instanceof Error ? e.message : 'Erreur réseau';
     }
   }
-  throw new Error(`Téléchargement impossible (${lastError}) — vérifiez que le partage est « Toute personne disposant du lien ». Les fichiers de plus de 25 Mo sur Drive nécessitent parfois un hébergement direct (Cloudinary ≤ 10 Mo, ou réduisez la taille du PDF).`);
+  // Diagnostic précis
+  const isDriveRestricted = url.includes('usp=drive') || url.includes('drive.google.com');
+  if (isDriveRestricted) {
+    throw new Error(
+      "PDF Google Drive inaccessible (partage restreint). OUVREZ le fichier dans Drive → bouton « Partager » → changez « Restreint » en « Toute personne disposant du lien » → copiez le NOUVEAU lien (qui contient 'usp=sharing') et collez-le ici."
+    );
+  }
+  throw new Error(`Téléchargement impossible (${lastError}).`);
 }
 
 /** Extrait l'ID d'un fichier Google Drive depuis son URL. */
