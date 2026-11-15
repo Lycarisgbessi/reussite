@@ -144,3 +144,9 @@ self.addEventListener('notificationclick', function(event) {
     })
   );
 });
+
+self.addEventListener('message', function(event) {
+  if (event.data && event.data.type === 'GET_VERSION') {
+    event.source.postMessage({ type: 'VERSION', version: VERSION });
+  }
+});
