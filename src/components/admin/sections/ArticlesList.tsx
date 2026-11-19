@@ -183,7 +183,7 @@ export function ArticlesList() {
       key: 'title',
       header: 'Titre',
       render: (a) => (
-        <div className="max-w-72">
+        <div className="min-w-0 max-w-xs md:max-w-sm lg:max-w-md">
           <button
             type="button"
             className="line-clamp-2 text-left text-sm font-medium hover:text-primary hover:underline"
@@ -200,9 +200,9 @@ export function ArticlesList() {
       key: 'category',
       header: 'Catégorie',
       render: (a) => a.category ? (
-        <Badge variant="outline" className="gap-1.5 whitespace-nowrap border-border/70 font-normal">
-          <span className="h-2 w-2 rounded-full" style={{ background: a.category.color || 'var(--primary)' }} aria-hidden="true" />
-          {a.category.name}
+        <Badge variant="outline" className="gap-1.5 max-w-[160px] whitespace-nowrap border-border/70 font-normal">
+          <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: a.category.color || 'var(--primary)' }} aria-hidden="true" />
+          <span className="truncate">{a.category.name}</span>
         </Badge>
       ) : <span className="text-xs text-muted-foreground">—</span>,
     },
@@ -248,7 +248,7 @@ export function ArticlesList() {
     {
       key: 'date',
       header: 'Modifié le',
-      className: 'hidden xl:table-cell whitespace-nowrap',
+      className: 'hidden xl:table-cell whitespace-nowrap text-xs',
       render: (a) => (
         <span className="text-xs text-muted-foreground">
           {formatDate(a.publishedAt ?? a.scheduledAt ?? null, false)}
