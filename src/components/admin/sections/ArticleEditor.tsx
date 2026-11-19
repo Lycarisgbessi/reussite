@@ -268,7 +268,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
       if (r.title) { setTitle(r.title); setSlugTouched(false); }
       if (r.subtitle) setSubtitle(r.subtitle);
       if (r.excerpt) setExcerpt(r.excerpt);
-      setContent(fluentToBlocks(r.content || ''));
+      setContent(r.blocks || []);
       setDirty(true);
       toast({
         title: 'Document Word importé ✓',

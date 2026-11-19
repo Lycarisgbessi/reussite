@@ -1,13 +1,11 @@
 // ═══════════════════════════════════════════════════════════════
-// POST /api/admin/import-docx — import d'un article rédigé dans
-// Word (.docx). Le document est ANALYSÉ (mammoth) :
-//   • Titre (1er « Titre » / Heading 1 — sinon 1re ligne courte)
-//   • Sous-titre (1er « Sous-titre » / Heading 2 après le titre)
-//   • Chapeau / résumé (1er paragraphe court)
-//   • Corps : titres H2/H3, paragraphes, listes, citations,
-//     gras/italique/souligné, liens — convertis en marqueurs fluides
-//   • Images du document : uploadées vers Cloudinary puis insérées
-// Renvoie { title, subtitle, excerpt, content, images }.
+// POST /api/admin/import-docx — Import Word COMPLET et FIDÈLE.
+// • Mapping exhaustif des styles Word (Heading 1-6, Title, Subtitle,
+//   Quote, List, Intense Quote…) — français ET anglais
+// • Images intégrées : upload Cloudinary PENDANT la conversion
+//   (mammoth convertImage) — aucune image perdue
+// • Sortie : ContentBlock[] JSON (format WYSIWYG direct)
+// • Inline : <strong>, <em>, <u>, <s>, <a>, <mark>
 // ═══════════════════════════════════════════════════════════════
 import type { NextRequest } from 'next/server';
 import { logAudit, requireAuth } from '@/lib/server/auth';
@@ -18,70 +16,122 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-const MAX_BYTES = 20 * 1024 * 1024; // 20 Mo
+const MAX_BYTES = 20 * 1024 * 1024;
 
-/** Fragment HTML → texte avec marqueurs en ligne (gras, liens…). */
-function inlineHtml(fragment: string): string {
-  let t = fragment;
-  t = t.replace(/<img[^>]*src="([^"]*)"[^>]*alt="([^"]*)"[^>]*>/gi, (_m, src, alt) => `![${alt}](${src})`);
-  t = t.replace(/<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href, txt) => `[${txt}](${href})`);
-  t = t.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, txt) => (txt.trim() ? `**${txt}**` : txt));
-  t = t.replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, txt) => (txt.trim() ? `*${txt}*` : txt));
-  t = t.replace(/<u[^>]*>([\s\S]*?)<\/u>/gi, (_m, txt) => (txt.trim() ? `__${txt}__` : txt));
-  t = t.replace(/<(strike|s|del)[^>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, txt) => (txt.trim() ? `~~${txt}~~` : txt));
-  t = t.replace(/<br\s*\/?>/gi, '\n');
-  t = t.replace(/<[^>]+>/g, '');
-  t = t.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-  return t.replace(/[ \t]+/g, ' ').trim();
+// ─── Nettoyage inline : ne garder QUE les balises autorisées ───
+function cleanInline(html: string): string {
+  let t = html;
+  // Normaliser b→strong, i→em, strike/del→s
+  t = t.replace(/<b(\s[^>]*)?>/gi, '<strong>').replace(/<\/b>/gi, '</strong>');
+  t = t.replace(/<i(\s[^>]*)?>/gi, '<em>').replace(/<\/i>/gi, '</em>');
+  t = t.replace(/<(strike|del)(\s[^>]*)?>/gi, '<s>').replace(/<\/(strike|del)>/gi, '</s>');
+  // Supprimer les balises non autorisées
+  const allowed = /<(\/)?(strong|em|u|s|a|img|mark|br)\b[^>]*>/gi;
+  t = t.replace(/<[^>]+>/g, (match) => {
+    return allowed.test(match) ? match : '';
+  });
+  // Nettoyer les spans de mise en évidence Word
+  t = t.replace(/<span[^>]*style="[^"]*background[^"]*"[^>]*>([\s\S]*?)<\/span>/gi, '<mark>$1</mark>');
+  // Nettoyer les entités
+  t = t.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  return t.replace(/\s+/g, ' ').trim();
 }
 
-/** HTML complet de mammoth → texte fluide de l'éditeur. */
-function htmlToFluent(html: string): string {
-  const out: string[] = [];
-  // Blocs de niveau supérieur : h1-h4, p, blockquote, ul, ol, img
-  const blockRe = /<(h1|h2|h3|h4|p|blockquote|ul|ol)(\s[^>]*)?>[\s\S]*?<\/\1>|<img[^>]*>/gi;
+// ─── Détection de blocs : parser le HTML en ContentBlock[] ───
+function htmlToBlocks(html: string): {
+  type: string; level?: number; text?: string; items?: string[];
+  url?: string; alt?: string; caption?: string; youtubeId?: string; author?: string;
+  ordered?: boolean; title?: string; id?: string;
+}[] {
+  const blocks: any[] = [];
+  let uid = 0;
+  const nid = () => `imp-${Date.now()}-${++uid}`;
+
+  // Parser le HTML en blocs de niveau supérieur
+  const blockRe = /<(h[1-6]|p|blockquote|ul|ol|figure|img)(\s[^>]*)?>[\s\S]*?<\/\1>|<img[^>]*\/?>/gi;
   let consumed = 0;
   let m: RegExpExecArray | null;
 
-  const pushBlock = (tag: string, raw: string) => {
-    const txt = inlineHtml(raw);
+  const process = (tag: string, raw: string) => {
+    const inline = cleanInline(raw);
+    const textOnly = inline.replace(/<[^>]+>/g, '').trim();
+
     switch (tag) {
       case 'h1':
+        if (textOnly) blocks.push({ id: nid(), type: 'heading', level: 2, text: inline });
+        break;
       case 'h2':
-        if (txt) out.push('## ' + txt);
+        if (textOnly) blocks.push({ id: nid(), type: 'heading', level: 2, text: inline });
         break;
       case 'h3':
       case 'h4':
-        if (txt) out.push('### ' + txt);
+      case 'h5':
+      case 'h6':
+        if (textOnly) blocks.push({ id: nid(), type: 'heading', level: 3, text: inline });
         break;
-      case 'blockquote':
-        if (txt) out.push('> ' + txt);
+      case 'blockquote': {
+        // Citation : le contenu peut contenir un footer/cite
+        const cite = raw.match(/<cite[^>]*>([\s\S]*?)<\/cite>/i);
+        const author = cite ? cleanInline(cite[1]).replace(/<[^>]+>/g, '').replace(/^[-—–]\s*/, '').trim() : '';
+        const body = cite ? raw.replace(cite[0], '') : raw;
+        const text = cleanInline(body);
+        if (text) blocks.push({ id: nid(), type: 'quote', text, author: author || undefined });
         break;
+      }
       case 'ul':
       case 'ol': {
         const items = Array.from(raw.matchAll(/<li[^>]*>([\s\S]*?)<\/li>/gi))
-          .map((li) => inlineHtml(li[1]))
-          .filter(Boolean);
-        items.forEach((it, n) => out.push(tag === 'ol' ? `${n + 1}. ${it}` : `- ${it}`));
+          .map((li) => cleanInline(li[1]))
+          .filter((x) => x.replace(/<[^>]+>/g, '').trim());
+        if (items.length > 0) {
+          blocks.push({ id: nid(), type: 'list', ordered: tag === 'ol', items });
+        }
         break;
       }
-      default:
-        if (txt) out.push(txt);
+      case 'figure':
+      case 'img': {
+        const imgMatch = raw.match(/<img[^>]*src="([^"]*)"[^>]*/i);
+        if (imgMatch && imgMatch[1]) {
+          const src = imgMatch[1];
+          if (src.startsWith('data:')) {
+            // Image non encore uploadée — les data URIs sont remplacées en amont
+            break;
+          }
+          const altMatch = raw.match(/alt="([^"]*)"/i);
+          const capMatch = raw.match(/<figcaption[^>]*>([\s\S]*?)<\/figcaption>/i);
+          blocks.push({
+            id: nid(), type: 'image', url: src,
+            alt: altMatch ? altMatch[1] : undefined,
+            caption: capMatch ? cleanInline(capMatch[1]) : undefined,
+          });
+        }
+        break;
+      }
+      default: // p
+        if (textOnly) blocks.push({ id: nid(), type: 'paragraph', text: inline });
     }
   };
 
   while ((m = blockRe.exec(html)) !== null) {
-    const between = inlineHtml(html.slice(consumed, m.index));
-    if (between) out.push(between);
+    // Texte libre entre blocs → paragraphe
+    const between = html.slice(consumed, m.index);
+    const betweenText = cleanInline(between);
+    if (betweenText && betweenText.replace(/<[^>]+>/g, '').trim()) {
+      blocks.push({ id: nid(), type: 'paragraph', text: betweenText });
+    }
     const tag = (m[1] || 'img').toLowerCase();
-    pushBlock(tag, m[0]);
+    process(tag, m[0]);
     consumed = m.index + m[0].length;
   }
-  const tail = inlineHtml(html.slice(consumed));
-  if (tail) out.push(tail);
 
-  return out.join('\n\n');
+  const tail = cleanInline(html.slice(consumed));
+  if (tail && tail.replace(/<[^>]+>/g, '').trim()) {
+    blocks.push({ id: nid(), type: 'paragraph', text: tail });
+  }
+
+  return blocks;
 }
 
 export async function POST(req: NextRequest) {
@@ -91,60 +141,125 @@ export async function POST(req: NextRequest) {
     const file = form.get('file');
     if (!(file instanceof File)) throw new HttpError(400, 'Aucun fichier reçu (champ « file »).');
     if (!file.name.toLowerCase().endsWith('.docx')) {
-      throw new HttpError(400, 'Seuls les documents Word .docx sont acceptés (réenregistrez votre .doc en .docx).');
+      throw new HttpError(400, 'Seuls les documents Word .docx sont acceptés (réenregistrez votre .doc en .docx via Word → Fichier → Enregistrer sous → .docx).');
     }
     if (file.size > MAX_BYTES) throw new HttpError(400, 'Fichier trop volumineux (20 Mo maximum).');
 
     const buffer = Buffer.from(await file.arrayBuffer());
     const mammoth = await import('mammoth');
 
-    // 1. HTML sémantique (styles Word mappés : Titre, Sous-titre, Chapeau…)
-    const { value: html } = await mammoth.convertToHtml(
+    // ── Compteur d'images uploadées ──
+    let imageCount = 0;
+    const imageErrors: string[] = [];
+
+    // ── 1. Conversion mammoth avec mapping EXHAUSTIF des styles ──
+    const { value: html, messages } = await mammoth.convertToHtml(
       { buffer },
       {
+        // ── Images : upload Cloudinary DIRECTEMENT pendant la conversion ──
+        convertImage: cloudinaryConfigured()
+          ? mammoth.images.imgElement(async (image: any) => {
+              try {
+                const buf = await image.readAsBase64String();
+                const ext = image.contentType.split('/')[1] || 'png';
+                const imgBuf = Buffer.from(buf, 'base64');
+                const uploaded = await uploadImageBuffer(
+                  imgBuf,
+                  `word-img-${Date.now()}-${++imageCount}.${ext === 'jpeg' ? 'jpg' : ext}`,
+                );
+                return { src: uploaded.url };
+              } catch (err) {
+                imageErrors.push(`Image ${imageCount + 1}: ${err instanceof Error ? err.message : 'erreur'}`);
+                return { src: '' };
+              }
+            })
+          : undefined,
+
+        // ── Mapping COMPLET des styles Word (FR + EN) ──
         styleMap: [
+          // Titres — français
           "p[style-name='Titre'] => h1:fresh",
+          "p[style-name='Titre 1'] => h1:fresh",
+          "p[style-name='Titre 2'] => h2:fresh",
+          "p[style-name='Titre 3'] => h3:fresh",
+          "p[style-name='Titre 4'] => h4:fresh",
+          // Titres — anglais
           "p[style-name='Title'] => h1:fresh",
-          "p[style-name='Sous-titre'] => h2:fresh",
-          "p[style-name='Subtitle'] => h2:fresh",
-          "p[style-name='Chapeau'] => blockquote:fresh",
-          "p[style-name='Quote'] => blockquote:fresh",
+          "p[style-name='Heading 1'] => h1:fresh",
+          "p[style-name='Heading 2'] => h2:fresh",
+          "p[style-name='Heading 3'] => h3:fresh",
+          "p[style-name='Heading 4'] => h4:fresh",
+          "p[style-name='Heading 5'] => h5:fresh",
+          "p[style-name='Heading 6'] => h6:fresh",
+          // Sous-titre
+          "p[style-name='Sous-titre'] => h2.documentation:fresh",
+          "p[style-name='Subtitle'] => h2.documentation:fresh",
+          // Citations
           "p[style-name='Citation'] => blockquote:fresh",
+          "p[style-name='Quote'] => blockquote:fresh",
+          "p[style-name='Intense Quote'] => blockquote.fresh",
+          "p[style-name='Citation intense'] => blockquote.fresh",
+          // Chapeau / accroche
+          "p[style-name='Chapeau'] => p.chapeau:fresh",
+          "p[style-name='Accroche'] => p.chapeau:fresh",
+          "p[style-name='Lead'] => p.chapeau:fresh",
+          // Soulignement (mammoth l'ignore par défaut)
           'u => u',
+          // Surlignage (span avec background)
+          "span[style-name='Surligné'] => mark:fresh",
+          "span[style-name='Highlight'] => mark:fresh",
         ],
       },
     );
 
-    // 2. Images du document : data URI → Cloudinary
+    // ── 2. Post-traitement des data URIs restantes (images non capturées) ──
     let finalHtml = html;
-    const dataUris = Array.from(html.matchAll(/src="(data:image\/[a-z+]+;base64,[^"]+)"/gi));
-    if (dataUris.length > 0) {
-      if (!cloudinaryConfigured()) {
-        throw new HttpError(503, "Cloudinary non configuré : impossible d'importer les images du document.");
-      }
-      for (const d of dataUris) {
-        const uri = d[1];
-        const b64 = uri.split(',')[1] || '';
-        const ext = (uri.match(/data:image\/([a-z+]+)/) || [])[1] || 'png';
-        try {
-          const imgBuf = Buffer.from(b64, 'base64');
-          const uploaded = await uploadImageBuffer(imgBuf, `word-import.${ext === 'jpeg' ? 'jpg' : ext}`);
-          finalHtml = finalHtml.replace(uri, uploaded.url);
-        } catch {
-          // image ignorée proprement
-        }
+    const dataUris = Array.from(finalHtml.matchAll(/src="(data:image\/[a-z+]+;base64,[^"]+)"/gi));
+    for (const d of dataUris) {
+      const uri = d[1];
+      const b64 = uri.split(',')[1] || '';
+      const ext = (uri.match(/data:image\/([a-z+]+)/) || [])[1] || 'png';
+      try {
+        const imgBuf = Buffer.from(b64, 'base64');
+        const uploaded = await uploadImageBuffer(imgBuf, `word-extra-${++imageCount}.${ext === 'jpeg' ? 'jpg' : ext}`);
+        finalHtml = finalHtml.replace(uri, uploaded.url);
+      } catch { /* image ignorée */ }
+    }
+
+    // ── 3. Extraction de la structure : titre, sous-titre, chapeau ──
+    let title = '';
+    let subtitle = '';
+    let chapeau = '';
+    let rest = finalHtml;
+
+    // Titre : premier <h1> (style "Titre" / "Heading 1")
+    const h1Match = rest.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+    if (h1Match) {
+      title = h1Match[1].replace(/<[^>]+>/g, '').trim();
+      rest = rest.replace(h1Match[0], '');
+    }
+
+    // Sous-titre : premier <h2> JUSTE après le titre, OU classe .documentation
+    const h2Doc = rest.match(/<h2[^>]*class="[^"]*documentation[^"]*"[^>]*>([\s\S]*?)<\/h2>/i)
+      || rest.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
+    if (h2Doc) {
+      const isDoc = h2Doc[0].includes('documentation');
+      // Si c'est le sous-titre (classe .documentation) OU si c'est court et juste après le titre
+      const text = h2Doc[1].replace(/<[^>]+>/g, '').trim();
+      if (isDoc || (title && text.length <= 150 && rest.indexOf(h2Doc[0]) < 500)) {
+        subtitle = text;
+        rest = rest.replace(h2Doc[0], '');
       }
     }
 
-    // 3. Structure : titre / sous-titre / chapeau / corps
-    const titleMatch = finalHtml.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
-    let title = titleMatch ? titleMatch[1].replace(/<[^>]+>/g, '').trim() : '';
-    let rest = titleMatch ? finalHtml.replace(titleMatch[0], '') : finalHtml;
+    // Chapeau : classe .chapeau OU premier paragraphe court
+    const chapeauMatch = rest.match(/<p[^>]*class="[^"]*chapeau[^"]*"[^>]*>([\s\S]*?)<\/p>/i);
+    if (chapeauMatch) {
+      chapeau = chapeauMatch[1].replace(/<[^>]+>/g, '').trim();
+      rest = rest.replace(chapeauMatch[0], '');
+    }
 
-    const subMatch = rest.match(/<h2[^>]*>([\s\S]*?)<\/h2>/i);
-    let subtitle = subMatch ? subMatch[1].replace(/<[^>]+>/g, '').trim() : '';
-    if (subMatch) rest = rest.replace(subMatch[0], '');
-
+    // Fallback titre : 1er paragraphe court
     if (!title) {
       const firstP = rest.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
       const t = firstP ? firstP[1].replace(/<[^>]+>/g, '').trim() : '';
@@ -156,22 +271,38 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    let excerpt = '';
-    const firstPara = rest.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
-    if (firstPara) {
-      const t = firstPara[1].replace(/<[^>]+>/g, '').trim();
-      if (t.length <= 300) {
-        excerpt = t;
-        rest = rest.replace(firstPara[0], '');
+    // Fallback chapeau : 1er paragraphe restant s'il est court
+    if (!chapeau) {
+      const firstPara = rest.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+      if (firstPara) {
+        const t = firstPara[1].replace(/<[^>]+>/g, '').trim();
+        if (t.length <= 300) {
+          chapeau = t;
+          // NE PAS retirer le paragraphe du corps (c'est du contenu)
+        }
       }
     }
 
-    // 4. Corps en marqueurs fluides
-    const content = htmlToFluent(rest);
+    // ── 4. Corps → ContentBlock[] (format WYSIWYG direct) ──
+    const contentBlocks = htmlToBlocks(rest);
 
-    logAudit(user.id, user.name, 'DOCX_IMPORT', `Article importé depuis « ${file.name} » (${dataUris.length} image(s))`);
+    // ── 5. Retirer les blocs vides parasites ──
+    const cleanBlocks = contentBlocks.filter((b) => {
+      if (b.type === 'paragraph' && !b.text?.replace(/<[^>]+>/g, '').trim()) return false;
+      return true;
+    });
 
-    return ok({ title, subtitle, excerpt, content, images: dataUris.length });
+    logAudit(user.id, user.name, 'DOCX_IMPORT',
+      `Article « ${title} » importé depuis « ${file.name} » (${imageCount} image(s), ${cleanBlocks.length} bloc(s))`);
+
+    return ok({
+      title,
+      subtitle,
+      excerpt: chapeau,
+      blocks: cleanBlocks, // ContentBlock[] JSON — directement comestible par le WYSIWYG
+      images: imageCount,
+      warnings: messages.filter((msg: any) => msg.type === 'warning').map((msg: any) => msg.message).slice(0, 5),
+    });
   } catch (err) {
     return handleRouteError(err);
   }

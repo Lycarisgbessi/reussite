@@ -256,7 +256,7 @@ export const adminApi = {
       const body = await res.json().catch(() => ({ error: 'Erreur réseau' }));
       throw new Error((body as { error?: string }).error || `Erreur ${res.status}`);
     }
-    return (await res.json()) as { title: string; subtitle: string; excerpt: string; content: string; images: number };
+    return (await res.json()) as { title: string; subtitle: string; excerpt: string; blocks: ContentBlock[]; images: number; warnings?: string[] };
   },
   /**
    * Import d'un PDF (numéro du magazine) — upload DIRECT et SIGNÉ vers
