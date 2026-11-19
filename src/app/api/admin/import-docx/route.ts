@@ -433,7 +433,7 @@ async function importPdf(
     const lines: { y: number; spans: PdfSpan[] }[] = [];
     for (const span of spans) {
       const lastLine = lines[lines.length - 1];
-      if (lastLine && Math.abs(lastLine.y - span.y) < 4) {
+      if (lastLine && Math.abs(lastLine.y - span.y) < 2.5) {
         lastLine.spans.push(span);
       } else {
         lines.push({ y: span.y, spans: [span] });
@@ -441,6 +441,7 @@ async function importPdf(
     }
 
     let currentParagraph: { text: string; bold: boolean; italic: boolean }[] = [];
+    let lastLineSize = 0;
     let paragraphIsLead = false;
 
     const flushParagraph = () => {
@@ -513,14 +514,14 @@ async function importPdf(
       }
 
       // ── HEADING SECTION (≥13pt, gras, ou police différente du corps) ──
-      if (avgSize >= 13 && (allBold || (isSans && avgSize >= 14)) && lineText.length < 200) {
+      if (avgSize >= 13 && (allBold || isSans || avgSize >= 15) && lineText.length < 250) {
         flushParagraph();
         blocks.push({ id: nid(), type: 'heading', level: 3, text: lineText });
         continue;
       }
 
       // ── CHAPEAU (italique, 12-14pt, début d'article) ──
-      if (!excerpt && anyItalic && !allBold && avgSize >= 12 && avgSize < 15 && text_len(lineText) > 60 && blocks.length === 0 && pageNum === 0) {
+      if (!excerpt && anyItalic && !allBold && avgSize >= 12 && avgSize < 15 && lineText.length > 60 && pageNum === 0) {
         excerpt = lineText;
         continue;
       }
@@ -561,6 +562,17 @@ async function importPdf(
         }
         continue;
       }
+
+      // ── SÉPARATION : si la taille change significativement, flush ──
+      if (currentParagraph.length > 0) {
+        const prevSize = currentParagraph[currentParagraph.length - 1]
+          ? Math.round(currentParagraph[currentParagraph.length - 1].text.length > 0 ? avgSize : avgSize) : avgSize;
+        // Stocker la taille de police de la ligne précédente pour comparaison
+        if (currentParagraph.length > 0 && Math.abs(avgSize - lastLineSize) >= 2) {
+          flushParagraph();
+        }
+      }
+      lastLineSize = avgSize;
 
       // ── PARAGRAPHE ──
       // Détecter le formatage inline par span
