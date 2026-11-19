@@ -1,7 +1,7 @@
 // SERVICE WORKER - Reussite Magazine v6
 // FIX DEFINITIF: JS/CSS/HTML = network-first (toujours la derniere version)
 // Images/fonts = cache-first (sur car immuable)
-var VERSION = 'reussite-v6';
+var VERSION = 'reussite-v7';
 var MEDIA_CACHE = VERSION + '-media';
 var CODE_CACHE = VERSION + '-code';
 var RUNTIME_CACHE = VERSION + '-runtime';

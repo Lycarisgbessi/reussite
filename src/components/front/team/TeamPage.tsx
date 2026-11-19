@@ -1,12 +1,10 @@
 'use client';
 
 // ═══════════════════════════════════════════════════════════════
-// TEAM PAGE — la rédaction de Réussite Magazine : grille élégante
-// de cartes (photo, nom, rôle, bio, réseaux) alimentée par le
-// dashboard (section Équipe).
+// TEAM PAGE — SANS framer-motion. HTML/CSS pur pour compatibilité
+// maximale. La grille affiche TOUS les membres immédiatement.
 // ═══════════════════════════════════════════════════════════════
 import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
 import { Linkedin, Mail, Twitter, Users } from 'lucide-react';
 import { publicApi } from '@/lib/api';
 import { useDocumentTitle } from '@/hooks/use-document-title';
@@ -41,7 +39,7 @@ export function TeamPage() {
           <h1 className="font-editorial text-3xl font-bold sm:text-4xl">La rédaction Réussite</h1>
           <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
             Des journalistes, analystes et créatifs convaincus que l’Afrique se raconte
-            mieux par ceux qui la bâtissent. Rencontrez les plumes derrière le magazine.
+            mieux par ceux qui la bâtissent.
           </p>
           <span className="mx-auto mt-4 block h-1 w-16 rounded-full bg-primary" aria-hidden="true" />
         </div>
@@ -55,82 +53,114 @@ export function TeamPage() {
       {error ? (
         <p className="py-16 text-center text-sm text-muted-foreground">{error}</p>
       ) : team === null ? (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', justifyContent: 'center' }}>
           {Array.from({ length: 3 }).map((_, i) => (
-            <div key={i} className="overflow-hidden rounded-2xl border bg-card">
-              <div className="skeleton-shimmer aspect-[4/3]" />
-              <div className="space-y-2 p-5">
-                <div className="skeleton-shimmer h-5 w-2/3 rounded" />
-                <div className="skeleton-shimmer h-3 w-1/3 rounded" />
-              </div>
-            </div>
+            <div key={i} className="skeleton-shimmer" style={{ width: '260px', height: '320px', borderRadius: '16px' }} />
           ))}
         </div>
       ) : team.length === 0 ? (
         <div className="rounded-xl border border-dashed py-16 text-center">
           <Users className="mx-auto size-10 text-muted-foreground/40" aria-hidden="true" />
           <p className="mt-3 font-editorial text-xl font-bold">L’équipe arrive bientôt</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Les portraits des membres de la rédaction seront présentés ici.
-          </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-          {team.map((m, i) => (
-            <motion.article
+        /* ── GRILLE : CSS pur, pas de librairie d'animation ── */
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+            gap: '20px',
+          }}
+        >
+          {team.map((m) => (
+            <article
               key={m.id}
-              initial={{ opacity: 0, y: 16 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: (i % 3) * 80 }}
-              className="group flex flex-col overflow-hidden rounded-2xl border bg-card shadow-sm transition-all duration-300 hover:-translate-y-1.5 hover:border-primary/40 hover:shadow-xl hover:shadow-primary/10"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                borderRadius: '16px',
+                border: '1px solid var(--border)',
+                background: 'var(--card)',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.08)',
+                transition: 'transform 0.3s ease, box-shadow 0.3s ease',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-4px)';
+                e.currentTarget.style.boxShadow = '0 8px 25px rgba(164,22,26,0.15)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'translateY(0)';
+                e.currentTarget.style.boxShadow = '0 1px 3px rgba(0,0,0,0.08)';
+              }}
             >
-              <div className="relative aspect-[4/5] overflow-hidden bg-secondary">
+              {/* Photo */}
+              <div style={{ position: 'relative', aspectRatio: '4/5', overflow: 'hidden', background: 'var(--secondary)' }}>
                 {m.photoUrl ? (
-                  <SmartImage
+                  <img
                     src={m.photoUrl}
                     alt={m.name}
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-                    fallbackLabel={m.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    loading="lazy"
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary/20 to-accent font-editorial text-4xl font-bold text-primary">
+                  <div style={{
+                    width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    background: 'linear-gradient(135deg, rgba(164,22,26,0.15), rgba(230,230,230,0.3))',
+                    fontSize: '2rem', fontWeight: 'bold', color: '#A4161A',
+                  }}>
                     {initials(m.name)}
                   </div>
                 )}
                 {m.role ? (
-                  <span className="absolute bottom-2.5 left-1/2 max-w-[92%] -translate-x-1/2 truncate rounded-full bg-primary/95 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-white shadow-lg">
+                  <span style={{
+                    position: 'absolute', bottom: '10px', left: '50%', transform: 'translateX(-50%)',
+                    maxWidth: '92%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                    padding: '4px 12px', borderRadius: '9999px',
+                    background: 'rgba(164,22,26,0.95)', color: 'white',
+                    fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase', letterSpacing: '0.05em',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+                  }}>
                     {m.role}
                   </span>
                 ) : null}
               </div>
-              <div className="flex flex-1 flex-col p-4 sm:p-5">
-                <h2 className="text-center font-editorial text-base font-bold leading-tight sm:text-lg">{m.name}</h2>
-                <span className="mx-auto mt-1.5 block h-0.5 w-8 rounded-full bg-primary/60" aria-hidden="true" />
+
+              {/* Infos */}
+              <div style={{ display: 'flex', flexDirection: 'column', flex: 1, padding: '16px', textAlign: 'center' }}>
+                <h2 style={{ fontSize: '1rem', fontWeight: 'bold', lineHeight: 1.3, margin: 0 }}>
+                  {m.name}
+                </h2>
+                <span style={{ display: 'block', width: '32px', height: '2px', margin: '6px auto', borderRadius: '2px', background: 'rgba(164,22,26,0.5)' }} />
                 {m.bio ? (
-                  <p className="mt-2.5 line-clamp-3 text-center text-[12.5px] leading-relaxed text-muted-foreground sm:text-[13px]">{m.bio}</p>
+                  <p style={{ margin: '8px 0 0', fontSize: '0.8rem', lineHeight: 1.5, color: 'var(--muted-foreground)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical' }}>
+                    {m.bio}
+                  </p>
                 ) : null}
-                <div className="mt-auto flex items-center justify-center gap-2 pt-3">
+
+                {/* Réseaux */}
+                <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', paddingTop: '12px', marginTop: 'auto' }}>
                   {m.twitter ? (
-                    <a href={m.twitter} target="_blank" rel="noopener noreferrer" aria-label={`X (Twitter) de ${m.name}`}
-                      className="flex size-8 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:border-primary hover:text-primary">
+                    <a href={m.twitter} target="_blank" rel="noopener noreferrer" aria-label={`X de ${m.name}`}
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>
                       <Twitter className="size-3.5" />
                     </a>
                   ) : null}
                   {m.linkedin ? (
                     <a href={m.linkedin} target="_blank" rel="noopener noreferrer" aria-label={`LinkedIn de ${m.name}`}
-                      className="flex size-8 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:border-primary hover:text-primary">
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>
                       <Linkedin className="size-3.5" />
                     </a>
                   ) : null}
                   {m.email ? (
                     <a href={`mailto:${m.email}`} aria-label={`Email de ${m.name}`}
-                      className="flex size-8 items-center justify-center rounded-full border text-muted-foreground transition-colors hover:border-primary hover:text-primary">
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '32px', height: '32px', borderRadius: '50%', border: '1px solid var(--border)', color: 'var(--muted-foreground)' }}>
                       <Mail className="size-3.5" />
                     </a>
                   ) : null}
                 </div>
               </div>
-            </motion.article>
+            </article>
           ))}
         </div>
       )}
