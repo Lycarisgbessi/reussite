@@ -405,36 +405,45 @@ async function importPdf(
       const allBold = line.items.every((i) => i.bold);
 
       // Filtrer les en-têtes/pieds de page (petite police, répétitifs)
-      if (avgSize < 9 && pageNum > 1) continue;
+      if (avgSize < 11 && pageNum > 1) continue;
       if (text.length < 3) continue;
+      // Filtrer les en-têtes éditoriaux (très petites capitales espacées)
+      if (avgSize <= 10 && /[ÉE]C\s*O\s*N/i.test(text)) continue;
+      if (text.match(/^\d+$/)) continue; // numéros de page
 
-      // Titre principal (> 20pt)
-      if (avgSize >= 20) {
+      // Titre principal (> 18pt) — joindre les lignes consécutives
+      if (avgSize >= 18) {
         flushParagraph();
         if (!title) {
           title = text;
-        } else if (!subtitle && avgSize >= 15) {
-          subtitle = text;
+        } else if (title && !subtitle && pageNum === 1 && avgSize >= 15) {
+          // Suite du titre multi-lignes
+          title += ' ' + text;
         } else {
           blocks.push({ id: nid(), type: 'heading', level: 2, text });
         }
         continue;
       }
 
-      // Section heading (14-20pt, gras)
-      if (avgSize >= 14 && (isBold || allBold)) {
-        flushParagraph();
-        blocks.push({ id: nid(), type: 'heading', level: 3, text });
-        continue;
+      // Section heading (>= 13pt ET (gras OU plus grand que le corps))
+      if (avgSize >= 13 && (isBold || allBold || avgSize >= 15)) {
+        // Vérifier que ce n'est pas juste une ligne de corps plus grande
+        if (text.length < 200) { // les headings sont courts
+          flushParagraph();
+          blocks.push({ id: nid(), type: 'heading', level: 3, text });
+          continue;
+        }
       }
 
-      // Chapeau/introduction (13pt, souvent italique)
-      if (avgSize >= 12 && avgSize < 14 && pageNum === 1 && !excerpt && blocks.length === 0) {
-        if (text.length > 50) {
+      // Chapeau/introduction (12-14pt sur page 1, avant les blocs de corps)
+      if (avgSize >= 12 && avgSize < 15 && pageNum === 1 && !excerpt) {
+        if (text.length > 60 && !text.startsWith('Par ') && !text.startsWith('Conakry')) {
           excerpt = text;
           continue;
         }
       }
+      // Filtrer les bylines (Par la rédaction, Conakry, le...)
+      if (/^(Par |Conakry|Temps de lecture|Credit|Crédit)/i.test(text) && avgSize <= 11) continue;
 
       // Détection de citation (texte entre guillemets français)
       if (text.startsWith('\u00AB') && text.endsWith('\u00BB')) {
