@@ -143,8 +143,16 @@ export async function POST(req: NextRequest) {
     if (!(file instanceof File)) throw new HttpError(400, 'Aucun fichier reçu (champ « file »).');
     const isDocx = file.name.toLowerCase().endsWith('.docx');
     const isPdf = file.name.toLowerCase().endsWith('.pdf');
-    if (!isDocx && !isPdf) {
-      throw new HttpError(400, 'Formats acceptés : .docx (Word) ou .pdf. Pour un ancien .doc, réenregistrez-le en .docx via Word.');
+    const isTxt = file.name.toLowerCase().endsWith('.txt');
+    if (!isDocx && !isPdf && !isTxt) {
+      throw new HttpError(400, 'Formats acceptés : .docx (Word), .pdf ou .txt (texte avec marqueurs).');
+    }
+    // .txt : lecture directe + détection marqueurs
+    if (isTxt) {
+      const rawText = buffer.toString('utf-8');
+      const result = parseMarkers(rawText);
+      logAudit(user.id, user.name, 'TXT_IMPORT', );
+      return ok(result);
     }
     if (file.size > MAX_BYTES) throw new HttpError(400, 'Fichier trop volumineux (20 Mo maximum).');
 
