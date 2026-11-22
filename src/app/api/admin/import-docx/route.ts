@@ -1,3 +1,4 @@
+import { parseMarkers, hasMarkers } from '@/lib/admin/markerImport';
 // ═══════════════════════════════════════════════════════════════
 // POST /api/admin/import-docx — Import Word COMPLET et FIDÈLE.
 // • Mapping exhaustif des styles Word (Heading 1-6, Title, Subtitle,
@@ -148,6 +149,39 @@ export async function POST(req: NextRequest) {
     if (file.size > MAX_BYTES) throw new HttpError(400, 'Fichier trop volumineux (20 Mo maximum).');
 
     const buffer = Buffer.from(await file.arrayBuffer());
+
+    // ── BRANCHE MARQUEURS : si le texte contient [TITRE], [SECTION], etc. ──
+    // → import 100 % fidèle sans devinette (PDF, Word ou texte brut)
+    {
+      // Extraire le texte brut pour détecter les marqueurs
+      let rawText = '';
+      if (isPdf) {
+        const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+        pdfjs.GlobalWorkerOptions.workerSrc = pathToFileURL(
+          path.join(process.cwd(), 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.worker.mjs'),
+        ).href;
+        const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer), isEvalSupported: false }).promise;
+        for (let pn = 1; pn <= doc.numPages; pn++) {
+          const page = await doc.getPage(pn);
+          const content = await page.getTextContent();
+          rawText += (content.items as any[]).map((i) => i.str).join(' ') + '\n\n';
+          page.cleanup();
+        }
+        await doc.destroy();
+      } else {
+        // .docx : extraire le texte avec mammoth (mode brut)
+        const mammoth = await import('mammoth');
+        const result = await mammoth.extractRawText({ buffer });
+        rawText = result.value;
+      }
+
+      if (hasMarkers(rawText)) {
+        const result = parseMarkers(rawText);
+        logAudit(user.id, user.name, 'MARKER_IMPORT',
+          `Article « ${result.title} » importé avec marqueurs (${result.blocks.length} bloc(s), ${result.imageCount} image(s))`);
+        return ok(result);
+      }
+    }
 
     // ── BRANCHE PDF : extraction texte + structure par taille de police ──
     if (isPdf) {

@@ -712,6 +712,43 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
             </p>
           </details>
 
+          {/* Guide des marqueurs d'import */}
+          <details className="rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-[13px] leading-relaxed">
+            <summary className="cursor-pointer select-none font-bold text-primary">
+              📋 Marqueurs d'import — pour un import 100 % fidèle
+            </summary>
+            <p className="mt-2 text-muted-foreground">
+              Balisez votre document Word ou PDF avec ces marqueurs (au début de chaque ligne), puis cliquez « Importer Word ».
+              Le système reconnaîtra <strong>exactement</strong> la structure, sans aucune erreur.
+            </p>
+            <div className="mt-3 rounded-lg bg-card p-3 font-mono text-[12px] leading-relaxed">
+              <div><strong className="text-primary">[TITRE]</strong> Le titre de votre article</div>
+              <div><strong className="text-primary">[SOUS-TITRE]</strong> Le sous-titre</div>
+              <div><strong className="text-primary">[CHAPEAU]</strong> Le résumé en 2-3 phrases</div>
+              <div>&nbsp;</div>
+              <div><strong className="text-primary">[SECTION]</strong> Grand titre de section</div>
+              <div>Texte du paragraphe normal ici…</div>
+              <div><strong className="text-primary">[CITATION]</strong> « Une citation marquante »</div>
+              <div><strong className="text-primary">[AUTEUR]</strong> Nom de la personne citée</div>
+              <div>&nbsp;</div>
+              <div><strong className="text-primary">[LISTE]</strong></div>
+              <div>&bull; Premier point</div>
+              <div>&bull; Deuxième point</div>
+              <div><strong className="text-primary">[/LISTE]</strong></div>
+              <div>&nbsp;</div>
+              <div><strong className="text-primary">[IMAGE]</strong> URL de l'image (ou description)</div>
+              <div><strong className="text-primary">[LEGENDE]</strong> Légende sous l'image</div>
+              <div>&nbsp;</div>
+              <div><strong className="text-primary">[ENCADRE]</strong> A retenir :: Le message clé</div>
+              <div><strong className="text-primary">[VIDEO]</strong> https://youtube.com/watch?v=…</div>
+            </div>
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              Formatage inline : <strong>**gras**</strong>, <em>*italique*</em>, <u>__souligné__</u>, <mark>==surligné==</mark>.
+              Les lignes <strong>sans marqueur</strong> sont des paragraphes normaux.
+              <br /><strong>Sans marqueurs ?</strong> L'import fonctionne aussi (détection automatique), mais moins fiable.
+            </p>
+          </details>
+
           <input
             value={title}
             onChange={(e) => handleTitleChange(e.target.value)}
