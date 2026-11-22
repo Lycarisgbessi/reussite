@@ -147,6 +147,7 @@ export async function POST(req: NextRequest) {
     if (!isDocx && !isPdf && !isTxt) {
       throw new HttpError(400, 'Formats acceptés : .docx (Word), .pdf ou .txt (texte avec marqueurs).');
     }
+    const buffer = Buffer.from(await file.arrayBuffer());
     // .txt : lecture directe + détection marqueurs
     if (isTxt) {
       const rawText = buffer.toString('utf-8');
@@ -156,7 +157,7 @@ export async function POST(req: NextRequest) {
     }
     if (file.size > MAX_BYTES) throw new HttpError(400, 'Fichier trop volumineux (20 Mo maximum).');
 
-    const buffer = Buffer.from(await file.arrayBuffer());
+    
 
     // ── BRANCHE MARQUEURS : si le texte contient [TITRE], [SECTION], etc. ──
     // → import 100 % fidèle sans devinette (PDF, Word ou texte brut)
