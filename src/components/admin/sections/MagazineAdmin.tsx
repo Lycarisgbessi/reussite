@@ -102,7 +102,7 @@ export function MagazineAdmin() {
     setIssueForm({
       title: i.title, issueNumber: i.issueNumber, description: i.description, coverUrl: i.coverUrl, coverLocked: i.coverLocked ?? false,
       previewImages: [...i.previewImages], priceCfa: i.priceCfa, priceEur: i.priceEur,
-      pdfUrl: i.pdfUrl, previewPages: i.previewPages ?? 5, pricePrintCfa: i.pricePrintCfa ?? 30000, pricePrintEur: i.pricePrintEur ?? 3, featured: i.featured, published: i.published,
+      pdfUrl: i.pdfUrl, previewPages: i.previewPages ?? 5, sortOrder: i.sortOrder ?? 0, pricePrintCfa: i.pricePrintCfa ?? 30000, pricePrintEur: i.pricePrintEur ?? 3, featured: i.featured, published: i.published,
     });
     setIssueDialog(true);
   };
@@ -279,7 +279,7 @@ export function MagazineAdmin() {
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {issues.map((i) => (
+              {issues.map((i, idx) => (
                 <div key={i.id} className="flex gap-3 rounded-xl border bg-card p-3">
                   {i.coverUrl ? (
                     <img src={i.coverUrl} alt="" className="h-32 w-22 shrink-0 rounded-md object-cover" />
