@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
 
     if (seg.length === 0 || seg[0] === '') {
       const [issues, plans] = await Promise.all([
-        db.magazineIssue.findMany({ where: { published: true }, orderBy: { releaseDate: 'desc' } }),
+        db.magazineIssue.findMany({ where: { published: true }, orderBy: [{ issueNumber: 'desc' }, { releaseDate: 'desc' }] }),
         db.subscriptionPlan.findMany({ where: { active: true }, orderBy: { priceCfa: 'asc' } }),
       ]);
       return ok({

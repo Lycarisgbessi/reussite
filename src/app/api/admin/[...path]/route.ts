@@ -1933,7 +1933,7 @@ async function handlePartnerDelete(ctx: Ctx) {
 // ═══════════════════════════════════════════════════════════════
 
 async function handleShopIssuesList() {
-  const rows = await db.magazineIssue.findMany({ orderBy: { releaseDate: 'desc' } });
+  const rows = await db.magazineIssue.findMany({ orderBy: [{ issueNumber: 'desc' }, { releaseDate: 'desc' }] });
   const orderCounts = await db.order.groupBy({ by: ['issueId'], _count: { id: true }, where: { type: 'SINGLE', status: 'PAID' } });
   const countMap = new Map(orderCounts.map((o) => [o.issueId ?? '', o._count.id]));
   return ok({
