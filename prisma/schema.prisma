@@ -385,6 +385,7 @@ model MagazineIssue {
   pricePrintEur Int    @default(3)     // version papier ($)
   featured    Boolean  @default(false)
   published   Boolean  @default(true)
+  sortOrder   Int      @default(0)    // position d'affichage en boutique (0 = premier)
   releaseDate DateTime @default(now())
   orders      Order[]
   createdAt   DateTime @default(now())

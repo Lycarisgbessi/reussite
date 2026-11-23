@@ -25,8 +25,7 @@ import {
 } from '@/components/ui/dialog';
 import {
   BookOpen, Pencil, Plus, Trash2, Loader2, ShoppingBag, PackageCheck,
-  CreditCard, Ban, Eye, EyeOff, Sparkles,
-} from 'lucide-react';
+  CreditCard, Ban, Eye, EyeOff, Sparkles, ArrowUp, ArrowDown} from 'lucide-react';
 import { isAuthError, formatDate } from '../ui/helpers';
 
 const fmtGnf = (n: number) => `${(n ?? 0).toLocaleString('fr-FR')} GNF`;
@@ -35,7 +34,7 @@ import type { AdminIssue as IssueRow, AdminPlan as PlanRow, AdminOrder as OrderR
 
 const EMPTY_ISSUE = {
   title: '', issueNumber: 1, description: '', coverUrl: '', coverLocked: false, previewImages: [] as string[],
-  priceCfa: 10000, priceEur: 1, pricePrintCfa: 30000, pricePrintEur: 3, pdfUrl: '', previewPages: 5, featured: false, published: true,
+  priceCfa: 10000, priceEur: 1, pricePrintCfa: 30000, pricePrintEur: 3, sortOrder: 0, pdfUrl: '', previewPages: 5, featured: false, published: true,
 };
 const EMPTY_PLAN = {
   name: '', description: '', durationMonths: 12, issuesCount: 4,
@@ -151,6 +150,23 @@ export function MagazineAdmin() {
       handleErr(e, 'Enregistrement impossible.');
     } finally {
       setBusy(false);
+    }
+  };
+
+  // Réordonnancement : échanger les positions de deux numéros
+  const moveIssue = async (i: IssueRow, dir: -1 | 1) => {
+    if (!issues) return;
+    const idx = issues.findIndex((x) => x.id === i.id);
+    const other = issues[idx + dir];
+    if (!other) return;
+    try {
+      await Promise.all([
+        adminApi.shopUpdateIssue(i.id, { sortOrder: other.sortOrder ?? idx + dir }),
+        adminApi.shopUpdateIssue(other.id, { sortOrder: i.sortOrder ?? idx }),
+      ]);
+      load();
+    } catch (e) {
+      handleErr(e, 'Réordonnancement impossible.');
     }
   };
 
@@ -275,6 +291,16 @@ export function MagazineAdmin() {
                   <div className="flex min-w-0 flex-1 flex-col">
                     <p className="text-[10px] font-bold uppercase tracking-wide text-primary">N° {i.issueNumber} · {i.paidOrders} vente(s)</p>
                     <p className="line-clamp-2 font-editorial text-sm font-bold">{i.title}</p>
+                    <div className="flex items-center gap-1">
+                      <Button variant="ghost" size="icon" className="h-6 w-6" disabled={idx === 0}
+                        onClick={() => moveIssue(i, -1)} aria-label="Monter dans la boutique">
+                        <ArrowUp className="h-3 w-3" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-6 w-6" disabled={idx === (issues?.length ?? 0) - 1}
+                        onClick={() => moveIssue(i, 1)} aria-label="Descendre dans la boutique">
+                        <ArrowDown className="h-3 w-3" />
+                      </Button>
+                    </div>
                     <p className="mt-1 text-sm font-semibold text-primary">{fmtGnf(i.priceCfa)} / {i.priceEur} $</p>
                     <p className="text-[11px] text-muted-foreground">Papier : {fmtGnf(i.pricePrintCfa ?? 30000)} / {i.pricePrintEur ?? 3} $</p>
                     <p className="mt-0.5 text-[11px] text-muted-foreground">
