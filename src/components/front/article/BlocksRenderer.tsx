@@ -25,12 +25,22 @@ function renderBlock(block: ContentBlock) {
       return <p className="whitespace-pre-line">{renderInline(block.text)}</p>;
 
     case 'heading':
-      return block.level === 2 ? (
-        <h2 className="mb-4 mt-10 flex items-center gap-3 font-editorial text-2xl font-bold sm:text-[1.7rem]">
-          <span className="h-7 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
-          {renderInline(block.text)}
-        </h2>
-      ) : (
+      if (block.level === 2) {
+        return (
+          <h2 className="mb-4 mt-10 flex items-center gap-3 font-editorial text-2xl font-bold sm:text-[1.7rem]">
+            <span className="h-7 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+            {renderInline(block.text)}
+          </h2>
+        );
+      }
+      if (block.level === 4) {
+        return (
+          <h4 className="mb-2 mt-6 font-editorial text-[1.05rem] font-bold uppercase tracking-wide text-foreground/90">
+            {renderInline(block.text)}
+          </h4>
+        );
+      }
+      return (
         <h3 className="mb-3 mt-8 flex items-center gap-2.5 font-editorial text-xl font-bold">
           <span className="h-5 w-1 shrink-0 rounded-full bg-primary/70" aria-hidden="true" />
           {renderInline(block.text)}

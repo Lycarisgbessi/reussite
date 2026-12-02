@@ -160,7 +160,7 @@ function editorDomToBlocks(root: HTMLElement): ContentBlock[] {
     const tag = el.tagName;
     if (tag === 'H2' || tag === 'H3' || tag === 'H4') {
       const html = inlineHtml(el);
-      if (html) blocks.push({ id: uid(), type: 'heading', level: tag === 'H2' ? 2 : 3, text: html });
+      if (html) blocks.push({ id: uid(), type: 'heading', level: tag === 'H2' ? 2 : tag === 'H3' ? 3 : 4, text: html });
       return;
     }
     if (tag === 'BLOCKQUOTE') {
@@ -593,6 +593,7 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
   const TOOLS: { icon: React.ReactNode; label: string; action: () => void; active?: boolean }[] = [
     { icon: <Heading2 className="h-4 w-4" />, label: 'Titre de section', action: () => exec('formatBlock', '<h2>') },
     { icon: <span className="text-[11px] font-bold">H3</span>, label: 'Sous-titre', action: () => exec('formatBlock', '<h3>') },
+    { icon: <span className="text-[10px] font-bold">H4</span>, label: 'Sous-sous-titre (petit)', action: () => exec('formatBlock', '<h4>') },
     { icon: <Bold className="h-4 w-4" />, label: 'Gras (Ctrl+B)', action: () => exec('bold'), active: activeMarks.bold },
     { icon: <Italic className="h-4 w-4" />, label: 'Italique (Ctrl+I)', action: () => exec('italic'), active: activeMarks.italic },
     { icon: <Underline className="h-4 w-4" />, label: 'Souligné (Ctrl+U)', action: () => exec('underline'), active: activeMarks.underline },

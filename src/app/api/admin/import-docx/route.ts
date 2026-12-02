@@ -67,10 +67,12 @@ function htmlToBlocks(html: string): {
         if (textOnly) blocks.push({ id: nid(), type: 'heading', level: 2, text: inline });
         break;
       case 'h3':
+        if (textOnly) blocks.push({ id: nid(), type: 'heading', level: 3, text: inline });
+        break;
       case 'h4':
       case 'h5':
       case 'h6':
-        if (textOnly) blocks.push({ id: nid(), type: 'heading', level: 3, text: inline });
+        if (textOnly) blocks.push({ id: nid(), type: 'heading', level: 4, text: inline });
         break;
       case 'blockquote': {
         // Citation : le contenu peut contenir un footer/cite
@@ -557,9 +559,10 @@ async function importPdf(
       }
 
       // ── HEADING SECTION (≥13pt, gras, ou police différente du corps) ──
+      // Hiérarchie fidèle aux tailles : ≥15pt = H3 · 13-14pt gras = H4
       if (avgSize >= 13 && (allBold || isSans || avgSize >= 15) && lineText.length < 250) {
         flushParagraph();
-        blocks.push({ id: nid(), type: 'heading', level: 3, text: lineText });
+        blocks.push({ id: nid(), type: 'heading', level: avgSize >= 15 ? 3 : 4, text: lineText });
         continue;
       }
 

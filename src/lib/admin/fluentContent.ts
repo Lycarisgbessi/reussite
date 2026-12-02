@@ -103,7 +103,7 @@ export function fluentToBlocks(text: string): ContentBlock[] {
       // Titres
       const h = l.match(/^(#{2,4})\s+(.*)$/);
       if (h) {
-        blocks.push({ id: uid(), type: 'heading', level: h[1].length === 2 ? 2 : 3, text: h[2] });
+        blocks.push({ id: uid(), type: 'heading', level: h[1].length === 2 ? 2 : h[1].length === 3 ? 3 : 4, text: h[2] });
         continue;
       }
       // Vidéo

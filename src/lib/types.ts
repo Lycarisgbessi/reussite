@@ -49,7 +49,7 @@ export interface Category {
 // ─── Blocs de contenu riche (block editor) ─────────────────────
 export type ContentBlock =
   | { id: string; type: 'paragraph'; text: string }
-  | { id: string; type: 'heading'; level: 2 | 3; text: string }
+  | { id: string; type: 'heading'; level: 2 | 3 | 4; text: string }
   | { id: string; type: 'quote'; text: string; author?: string }
   | { id: string; type: 'image'; url: string; alt?: string; caption?: string }
   | { id: string; type: 'video'; youtubeId: string; title?: string }
