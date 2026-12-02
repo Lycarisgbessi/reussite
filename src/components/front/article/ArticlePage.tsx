@@ -204,12 +204,12 @@ export function ArticlePage({ slug }: { slug: string }) {
             {article.title}
           </h1>
           {article.subtitle ? (
-            <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
+            <p className="mt-3 text-base font-semibold italic leading-relaxed text-muted-foreground sm:text-lg">
               {article.subtitle}
             </p>
           ) : null}
           {article.excerpt ? (
-            <p className="mt-4 border-l-2 border-primary/60 pl-4 text-sm italic leading-relaxed text-foreground/80 sm:text-[15px]">
+            <p className="mt-4 border-l-2 border-primary/60 pl-4 text-sm font-semibold italic leading-relaxed text-foreground/80 sm:text-[15px]">
               {article.excerpt}
             </p>
           ) : null}

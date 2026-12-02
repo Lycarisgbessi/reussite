@@ -122,10 +122,10 @@ function editorDomToBlocks(root: HTMLElement): ContentBlock[] {
       s.innerHTML = n.innerHTML;
       n.replaceWith(s);
     });
-    clone.querySelectorAll('span[style*="background"]').forEach((n) => {
-      const s = document.createElement('mark');
-      s.innerHTML = n.innerHTML;
-      n.replaceWith(s);
+    // Spans Word/web (fonds de couleur parasites) : déballer, NE PAS
+    // convertir en mark (c'était la source du faux « surligné » au collage)
+    clone.querySelectorAll('span[style*="background"], span[class*="Highlight"], span[class*="highlight"]').forEach((n) => {
+      n.replaceWith(...Array.from(n.childNodes));
     });
     // Nettoyage : ne garder QUE les balises inline autorisées
     const allowed = new Set(['STRONG', 'EM', 'U', 'MARK', 'S', 'A', 'BR']);
@@ -277,6 +277,90 @@ function editorDomToBlocks(root: HTMLElement): ContentBlock[] {
 }
 
 // ─── Composant ──────────────────────────────────────────────────
+
+
+/** Sanitize le HTML collé (Word, web) : ne garde que la mise en forme
+ * réelle (titres, gras, italique, souligné, listes, liens, images http,
+ * citations) et supprime TOUT le reste (spans, styles, classes, fonds
+ * de couleur, commentaires Word). Préservation fidèle du formatage. */
+function sanitizePastedHtml(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  // Jeter le préambule Word / scripts / styles
+  doc.querySelectorAll('style, script, meta, link, title, noscript').forEach((n) => n.remove());
+
+  const ALLOWED_INLINE = new Set(['STRONG', 'EM', 'U', 'S', 'A', 'BR', 'MARK', 'IMG']);
+
+  const clean = (root: ParentNode) => {
+    // 1. Normaliser b/i/strike → strong/em/s
+    root.querySelectorAll('b').forEach((n) => {
+      const s = document.createElement('strong');
+      s.innerHTML = n.innerHTML;
+      n.replaceWith(s);
+    });
+    root.querySelectorAll('i').forEach((n) => {
+      const s = document.createElement('em');
+      s.innerHTML = n.innerHTML;
+      n.replaceWith(s);
+    });
+    root.querySelectorAll('strike, del').forEach((n) => {
+      const s = document.createElement('s');
+      s.innerHTML = n.innerHTML;
+      n.replaceWith(s);
+    });
+    // 2. Déballer les conteneurs non autorisés (span, font, div inline, o:p…)
+    const UNWRAP = new Set(['SPAN', 'FONT', 'O:P', 'SECTION', 'ARTICLE', 'ASIDE', 'NOBR', 'SMALL', 'BIG', 'LABEL']);
+    let pass = 0;
+    while (pass < 5) {
+      let changed = false;
+      root.querySelectorAll('*').forEach((n) => {
+        const tag = n.tagName;
+        const isBlockOk = ['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'FIGURE', 'FIGCAPTION', 'HR', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH'].includes(tag);
+        const isInlineOk = ALLOWED_INLINE.has(tag);
+        if (!isBlockOk && !isInlineOk) {
+          if (UNWRAP.has(tag) || !isInlineOk) {
+            n.replaceWith(...Array.from(n.childNodes));
+            changed = true;
+          }
+        }
+      });
+      if (!changed) break;
+      pass++;
+    }
+    // 3. Purger les attributs (styles, classes, lang…)
+    root.querySelectorAll('*').forEach((n) => {
+      const tag = n.tagName;
+      Array.from(n.attributes).forEach((attr) => {
+        if (tag === 'A' && attr.name === 'href') {
+          if (!/^(https?:\/\/|#)/i.test(attr.value)) n.replaceWith(...Array.from(n.childNodes));
+          return;
+        }
+        if (tag === 'IMG' && (attr.name === 'src' || attr.name === 'alt')) {
+          if (attr.name === 'src' && attr.value.startsWith('data:')) {
+            n.remove();
+          }
+          return;
+        }
+        n.removeAttribute(attr.name);
+      });
+      if (tag === 'A') {
+        n.setAttribute('rel', 'noopener noreferrer');
+        n.setAttribute('target', '_blank');
+      }
+    });
+  };
+  clean(doc.body);
+
+  // 4. H1 → H2, H4-H6 → H3 (tagName est read-only : on remplace)
+  const renameTag = (n: Element, tag: string) => {
+    const rep = doc.createElement(tag);
+    rep.innerHTML = n.innerHTML;
+    n.replaceWith(rep);
+  };
+  doc.querySelectorAll('h1').forEach((n) => renameTag(n, 'h2'));
+  doc.querySelectorAll('h4, h5, h6').forEach((n) => renameTag(n, 'h3'));
+
+  return doc.body.innerHTML;
+}
 
 interface WysiwygEditorProps {
   blocks: ContentBlock[];
@@ -456,6 +540,16 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
         onKeyUp={refreshMarks}
         onMouseUp={refreshMarks}
         onFocus={refreshMarks}
+        onPaste={(e) => {
+          // Collage fidèle : sanitise le HTML de Word/web en gardant la
+          // mise en forme RÉELLE (gras, italique, titres, listes, liens,
+          // images http) et en supprimant fonds/surlignages parasites.
+          const html = e.clipboardData.getData('text/html');
+          if (!html) return; // texte simple : comportement natif
+          e.preventDefault();
+          const clean = sanitizePastedHtml(html);
+          insertHtmlAtCursor(clean);
+        }}
       />
 
       <MediaPicker
