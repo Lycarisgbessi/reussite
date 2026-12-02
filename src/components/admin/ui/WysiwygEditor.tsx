@@ -210,10 +210,61 @@ function editorDomToBlocks(root: HTMLElement): ContentBlock[] {
       if (text) blocks.push({ id: uid(), type: 'callout', title: title || undefined, text });
       return;
     }
-    // P / DIV génériques : peut contenir un <img> collé seul
-    const onlyImg = el.children.length === 1 && el.children[0].tagName === 'IMG';
-    if (onlyImg) {
-      blocks.push({ id: uid(), type: 'image', url: (el.children[0] as HTMLImageElement).src, alt: el.children[0].getAttribute('alt') || undefined });
+    // P / DIV génériques : SÉPARER les images embarquées du texte inline.
+    // (Une figure insérée au milieu d'un paragraphe doit devenir un bloc
+    //  image dédié — sinon inlineHtml la strippait et l'image disparaissait.)
+    const imgChildren = Array.from(el.children).filter(
+      (c) => c.tagName === 'IMG' || c.tagName === 'FIGURE',
+    );
+    if (imgChildren.length > 0) {
+      let inlineBuf: string[] = [];
+      const flushInline = () => {
+        const wrapper = document.createElement('div');
+        wrapper.innerHTML = inlineBuf.map((n) => (typeof n === 'string' ? n : (n as Element).outerHTML)).join('');
+        const html = inlineHtml(wrapper);
+        if (html) blocks.push({ id: uid(), type: 'paragraph', text: html });
+        inlineBuf = [];
+      };
+      const handleFigureNode = (fig: Element) => {
+        const vid = fig.getAttribute('data-video');
+        if (vid) {
+          const cap = fig.querySelector('figcaption')?.textContent?.trim();
+          blocks.push({ id: uid(), type: 'video', youtubeId: vid, title: cap || undefined });
+          return;
+        }
+        const img = fig.tagName === 'IMG' ? (fig as HTMLImageElement) : fig.querySelector('img');
+        if (img?.src) {
+          blocks.push({
+            id: uid(), type: 'image', url: img.src,
+            alt: img.alt || undefined,
+            caption: fig.querySelector('figcaption')?.textContent?.trim() || undefined,
+          });
+        }
+      };
+      Array.from(el.childNodes).forEach((node) => {
+        if (node.nodeType === Node.TEXT_NODE) {
+          const t = node.textContent?.replace(/ /g, ' ').trim();
+          if (t) inlineBuf.push(`<span>${t}</span>`);
+          return;
+        }
+        const child = node as Element;
+        if (child.tagName === 'IMG') {
+          flushInline();
+          blocks.push({ id: uid(), type: 'image', url: (child as HTMLImageElement).src, alt: child.getAttribute('alt') || undefined });
+          return;
+        }
+        if (child.tagName === 'FIGURE') {
+          flushInline();
+          handleFigureNode(child);
+          return;
+        }
+        if (child.tagName === 'BR') {
+          inlineBuf.push('<br/>');
+          return;
+        }
+        inlineBuf.push(child.outerHTML);
+      });
+      flushInline();
       return;
     }
     const html = inlineHtml(el);
