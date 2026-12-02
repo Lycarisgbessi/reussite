@@ -291,6 +291,59 @@ function sanitizePastedHtml(html: string): string {
   const ALLOWED_INLINE = new Set(['STRONG', 'EM', 'U', 'S', 'A', 'BR', 'MARK', 'IMG']);
 
   const clean = (root: ParentNode) => {
+    // 0. Commentaires conditionnels Word
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+    const comments: Node[] = [];
+    while (walker.nextNode()) comments.push(walker.currentNode);
+    comments.forEach((c) => c.parentNode?.removeChild(c));
+
+    // 0bis. Spans stylés Word (font-weight / font-style / text-decoration)
+    // → convertis en balises sémantiques AVANT déballage (sinon perdu)
+    root.querySelectorAll('span[style]').forEach((n) => {
+      const style = (n.getAttribute('style') || '').toLowerCase();
+      const fw = /font-weight\s*:\s*(bold|[6-9]\d{2})/.test(style);
+      const fi = /font-style\s*:\s*italic/.test(style);
+      const tu = /text-decoration[^;"]*underline/.test(style);
+      const tl = /text-decoration[^;"]*line-through/.test(style);
+      if (fw || fi || tu || tl) {
+        let inner = n.innerHTML;
+        if (fw) inner = `<strong>${inner}</strong>`;
+        if (fi) inner = `<em>${inner}</em>`;
+        if (tu) inner = `<u>${inner}</u>`;
+        if (tl) inner = `<s>${inner}</s>`;
+        const wrap = doc.createElement('span');
+        wrap.innerHTML = inner;
+        n.replaceWith(wrap);
+      }
+    });
+
+    // 0ter. Puces textuelles (• / - / *) en paragraphes → vraies listes
+    root.querySelectorAll('p').forEach((p) => {
+      const t = (p.textContent || '').trim();
+      if (/^\s*[•·▪◦]\s+/.test(t) || /^\s*-\s+\S/.test(t)) {
+        const li = doc.createElement('li');
+        li.innerHTML = p.innerHTML.replace(/^\s*[•·▪◦-]\s*/, '');
+        p.replaceWith(li);
+      }
+    });
+    // Grouper les li consécutifs en <ul>
+    let guard = 0;
+    while (guard < 20) {
+      guard += 1;
+      const li = Array.from(root.children).find(
+        (c) => c.tagName === 'LI' && (!c.previousElementSibling || c.previousElementSibling.tagName !== 'LI'),
+      );
+      if (!li) break;
+      const ul = doc.createElement('ul');
+      li.parentNode?.insertBefore(ul, li);
+      let sibling: Element | null = li;
+      while (sibling && sibling.tagName === 'LI') {
+        const next: Element | null = sibling.nextElementSibling;
+        ul.appendChild(sibling);
+        sibling = next;
+      }
+    }
+
     // 1. Normaliser b/i/strike → strong/em/s
     root.querySelectorAll('b').forEach((n) => {
       const s = document.createElement('strong');
@@ -422,14 +475,82 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
       sel?.addRange(savedRangeRef.current);
       savedRangeRef.current = null;
     }
-    // Insertion par Range API (fiable Chrome + Firefox + Edge)
-    if (sel && sel.rangeCount > 0) {
-      const range = sel.getRangeAt(0);
+    if (!sel || sel.rangeCount === 0) {
+      ref.current?.insertAdjacentHTML('beforeend', html);
+      emit();
+      return;
+    }
+    const range = sel.getRangeAt(0);
+    const hasBlocks = /<(p|h[1-6]|ul|ol|blockquote|figure|hr|table)/i.test(html);
+
+    // Trouver le bloc conteneur (P/H2/H3/BLOCKQUOTE) du point d'insertion
+    let node: Node | null = range.startContainer;
+    let blockEl: HTMLElement | null = null;
+    while (node && node !== ref.current) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const tag = (node as HTMLElement).tagName;
+        if (tag === 'P' || tag === 'H2' || tag === 'H3' || tag === 'BLOCKQUOTE') {
+          blockEl = node as HTMLElement;
+          break;
+        }
+      }
+      node = node.parentNode;
+    }
+
+    // ── Collage MULTI-BLOCS dans un paragraphe : scinder le P ──
+    // (sinon le HTML à blocs se retrouve imbriqué dans le <p> et la
+    //  conversion en blocs perdait titres, listes et citations)
+    if (hasBlocks && blockEl && blockEl.tagName === 'P') {
+      // Contenu APRÈS le curseur → extrait dans un nouveau <p> final
+      const afterRange = range.cloneRange();
+      afterRange.selectNodeContents(blockEl);
+      afterRange.setStart(range.endContainer, range.endOffset);
+      const afterFrag = afterRange.extractContents();
+
+      // Contenu AVANT le curseur : reste dans le bloc (après deleteContents)
+      range.deleteContents();
+      if (!blockEl.textContent?.trim() && !blockEl.querySelector('img')) {
+        blockEl.innerHTML = '<br/>';
+      }
+
+      // Insérer le HTML collé comme FRÈRES du bloc (plus d'imbrication)
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      const insertRef = blockEl.nextSibling;
+      Array.from(tmp.childNodes).forEach((n) => {
+        blockEl.parentNode?.insertBefore(n, insertRef);
+      });
+
+      // Paragraph final avec le contenu d'après
+      const newP = document.createElement('p');
+      if (afterFrag.textContent?.trim()) {
+        newP.appendChild(afterFrag);
+      } else {
+        newP.innerHTML = '<br/>';
+      }
+      blockEl.parentNode?.insertBefore(newP, insertRef);
+
+      // Supprimer le bloc s'il est vide
+      if (!blockEl.textContent?.trim() && !blockEl.querySelector('img')) {
+        blockEl.remove();
+      }
+
+      // Curseur à la fin du paragraphe final
+      sel.removeAllRanges();
+      const cursorRange = document.createRange();
+      cursorRange.selectNodeContents(newP);
+      cursorRange.collapse(false);
+      sel.addRange(cursorRange);
+      emit();
+      return;
+    }
+
+    // ── Collage inline (ou curseur hors paragraphe) : Range API ──
+    if (sel.rangeCount > 0) {
       range.deleteContents();
       const frag = range.createContextualFragment(html);
       const last = frag.lastChild;
       range.insertNode(frag);
-      // Repositionner le curseur après le contenu inséré
       if (last) {
         const after = document.createRange();
         after.setStartAfter(last);
@@ -438,7 +559,6 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
         sel.addRange(after);
       }
     } else {
-      // Repli : execCommand
       document.execCommand('insertHTML', false, html);
     }
     emit();
