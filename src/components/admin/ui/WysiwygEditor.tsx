@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MediaPicker } from './MediaPicker';
+import { adminApi } from '@/lib/api';
+import { useToast } from '@/hooks/use-toast';
 import type { ContentBlock } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -388,9 +390,7 @@ function sanitizePastedHtml(html: string): string {
           return;
         }
         if (tag === 'IMG' && (attr.name === 'src' || attr.name === 'alt')) {
-          if (attr.name === 'src' && attr.value.startsWith('data:')) {
-            n.remove();
-          }
+          // data: (images Word) conservées ici — uploadées vers Cloudinary ensuite
           return;
         }
         n.removeAttribute(attr.name);
@@ -415,6 +415,17 @@ function sanitizePastedHtml(html: string): string {
   return doc.body.innerHTML;
 }
 
+
+/** data:image URI → Blob (pour upload Cloudinary des images collées). */
+function dataUriToBlob(dataUri: string): Blob {
+  const b64 = dataUri.split(',')[1] || '';
+  const mime = (dataUri.match(/data:([^;]+)/) || [])[1] || 'image/png';
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
 interface WysiwygEditorProps {
   blocks: ContentBlock[];
   onChange: (blocks: ContentBlock[]) => void;
@@ -429,6 +440,7 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
   const savedRangeRef = React.useRef<Range | null>(null);
   const [activeMarks, setActiveMarks] = React.useState<Record<string, boolean>>({});
   const [videoBusy, setVideoBusy] = React.useState(false);
+  const { toast } = useToast();
 
   // Charge le HTML uniquement pour les changements EXTERNES (import
   // Word, restauration) — jamais pendant la frappe (curseur préservé).
@@ -663,14 +675,39 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
         onKeyUp={refreshMarks}
         onMouseUp={refreshMarks}
         onFocus={refreshMarks}
-        onPaste={(e) => {
+        onPaste={async (e) => {
           // Collage fidèle : sanitise le HTML de Word/web en gardant la
           // mise en forme RÉELLE (gras, italique, titres, listes, liens,
-          // images http) et en supprimant fonds/surlignages parasites.
+          // images) — fonds/surlignages parasites supprimés.
           const html = e.clipboardData.getData('text/html');
           if (!html) return; // texte simple : comportement natif
           e.preventDefault();
-          const clean = sanitizePastedHtml(html);
+
+          // Sauvegarder la sélection AVANT tout travail asynchrone
+          const sel = window.getSelection();
+          if (sel && sel.rangeCount > 0 && ref.current && ref.current.contains(sel.anchorNode)) {
+            savedRangeRef.current = sel.getRangeAt(0).cloneRange();
+          }
+
+          let clean = sanitizePastedHtml(html);
+
+          // Images embarquées Word (data:) → upload Cloudinary → URL publique
+          const dataImgs = Array.from(clean.matchAll(/src="(data:image\/[^;]+;base64,[^"]+)"/g));
+          if (dataImgs.length > 0) {
+            toast({ title: `Import de ${dataImgs.length} image(s) du presse-papiers…`, duration: 8000 } as never);
+            for (const d of dataImgs) {
+              try {
+                const blob = dataUriToBlob(d[1]);
+                const file = new File([blob], `colle-${Date.now()}.png`, { type: blob.type || 'image/png' });
+                const { url } = await adminApi.uploadPdf(file);
+                clean = clean.split(d[1]).join(url);
+              } catch {
+                // image non transférable : retirée proprement
+                clean = clean.replace(/<img[^>]*src="data:[^"]*"[^>]*>/g, '');
+              }
+            }
+          }
+
           insertHtmlAtCursor(clean);
         }}
       />
