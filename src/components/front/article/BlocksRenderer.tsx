@@ -21,8 +21,14 @@ interface BlocksRendererProps {
 
 function renderBlock(block: ContentBlock) {
   switch (block.type) {
-    case 'paragraph':
+    case 'paragraph': {
+      // Paragraphe vide/saut de ligne copié → espaceur (fidélité au collage)
+      const bare = (block.text || '').replace(/<br\s*\/?>/gi, '').replace(/<[^>]+>/g, '').trim();
+      if (!bare) {
+        return <p className="h-5" aria-hidden="true" />;
+      }
       return <p className="whitespace-pre-line">{renderInline(block.text)}</p>;
+    }
 
     case 'heading':
       if (block.level === 2) {

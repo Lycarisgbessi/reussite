@@ -444,6 +444,8 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
   const emit = () => {
     if (!ref.current) return;
     lastEmitted.current = ref.current.innerHTML;
+    // Toute frappe invalide une Range sauvegardée obsolète
+    savedRangeRef.current = null;
     onChange(editorDomToBlocks(ref.current));
   };
 
@@ -500,7 +502,7 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
     // ── Collage MULTI-BLOCS dans un paragraphe : scinder le P ──
     // (sinon le HTML à blocs se retrouve imbriqué dans le <p> et la
     //  conversion en blocs perdait titres, listes et citations)
-    if (hasBlocks && blockEl && blockEl.tagName === 'P') {
+    if (hasBlocks && blockEl && ['P', 'H2', 'H3', 'H4', 'BLOCKQUOTE'].includes(blockEl.tagName)) {
       // Contenu APRÈS le curseur → extrait dans un nouveau <p> final
       const afterRange = range.cloneRange();
       afterRange.selectNodeContents(blockEl);

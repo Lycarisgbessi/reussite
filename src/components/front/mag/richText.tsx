@@ -31,8 +31,7 @@ function htmlInlineToMarkers(text: string): string {
   t = t.replace(/<u[^>]*>([\s\S]*?)<\/u>/gi, (_m, txt) => `__${txt}__`);
   t = t.replace(/<mark[^>]*>([\s\S]*?)<\/mark>/gi, (_m, txt) => `==${txt}==`);
   t = t.replace(/<(s|strike|del)[^>]*>([\s\S]*?)<\/>/gi, (_m, _t, txt) => `~~${txt}~~`);
-  t = t.replace(/<br\s*\/?>/gi, ' ');
-  // Toute balise restante est retirée (déjà échappée au stockage)
+  t = t.replace(/<br\s*\/?>/gi, '\n');
   t = t.replace(/<[^>]+>/g, '');
   return t;
 }
@@ -47,7 +46,14 @@ export function renderInline(text: string): React.ReactNode {
   TOKEN_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
   while ((m = TOKEN_RE.exec(text)) !== null) {
-    if (m.index > last) nodes.push(text.slice(last, m.index));
+    if (m.index > last) {
+      const chunk = text.slice(last, m.index);
+      const parts = chunk.split('\n');
+      parts.forEach((part, pi) => {
+        if (pi > 0) nodes.push(<br key={'br' + key++} />);
+        if (part) nodes.push(part);
+      });
+    }
     const [full, , bold, , italic, , underline, , highlight, , strike, , linkText, linkUrl] = m;
     if (bold) {
       nodes.push(<strong key={key++}>{bold}</strong>);
@@ -82,7 +88,14 @@ export function renderInline(text: string): React.ReactNode {
     else nodes.push(full);
     last = m.index + full.length;
   }
-  if (last < text.length) nodes.push(text.slice(last));
+  if (last < text.length) {
+    const chunk = text.slice(last);
+    const parts = chunk.split('\n');
+    parts.forEach((part, pi) => {
+      if (pi > 0) nodes.push(<br key={'br' + key++} />);
+      if (part) nodes.push(part);
+    });
+  }
   return nodes;
 }
 
