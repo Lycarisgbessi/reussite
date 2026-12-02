@@ -179,34 +179,7 @@ export function initClient() {
   window.addEventListener('hashchange', applyRoute);
   window.addEventListener('popstate', applyRoute);
 
-  // ── FORCE UPDATE du Service Worker à chaque chargement ──
-  // Contourne le cache CDN qui sert l'ancien sw.js : on vérifie
-  // directement le fichier et on remplace le SW si obsolète.
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.getRegistration('/').then(function(reg) {
-      if (!reg) return;
-      // Demander au SW actif sa version
-      reg.active?.postMessage({ type: 'GET_VERSION' });
-      // Écouter la réponse
-      navigator.serviceWorker.addEventListener('message', function handler(e) {
-        if (e.data && e.data.type === 'VERSION' && e.data.version !== 'reussite-v6') {
-          // Version obsolète : désactiver TOUT et réenregistrer
-          reg.unregister().then(function() {
-            return navigator.serviceWorker.register('/sw.js', { scope: '/' });
-          }).then(function() {
-            // Recharger la page une seule fois avec le nouveau SW
-            if (!sessionStorage.getItem('_sw_reloaded')) {
-              sessionStorage.setItem('_sw_reloaded', '1');
-              window.location.reload();
-            }
-          });
-        }
-        navigator.serviceWorker.removeEventListener('message', handler);
-      });
-      // Si pas de réponse en 1s : forcer l'update quand même
-      setTimeout(function() {
-        reg.update().catch(function() {});
-      }, 500);
-    }).catch(function() {});
-  }
+  // Service Worker : enregistrement + mise à jour gérés par
+  // registerServiceWorker (src/lib/push.ts), appelé par InstallBanner.
 }
+

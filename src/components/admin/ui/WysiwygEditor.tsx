@@ -236,6 +236,9 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
   const ref = React.useRef<HTMLDivElement>(null);
   const lastEmitted = React.useRef<string>('');
   const [pickerOpen, setPickerOpen] = React.useState(false);
+  // Sélection sauvegardée avant l'ouverture du MediaPicker (dialog) :
+  // sans ça, le curseur est perdu et l'insertion échoue (surtout Firefox).
+  const savedRangeRef = React.useRef<Range | null>(null);
   const [activeMarks, setActiveMarks] = React.useState<Record<string, boolean>>({});
   const [videoBusy, setVideoBusy] = React.useState(false);
 
@@ -277,15 +280,31 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
 
   const insertHtmlAtCursor = (html: string) => {
     ref.current?.focus();
-    if (!document.execCommand('insertHTML', false, html)) {
-      // Repli : insertion via Range
-      const sel = window.getSelection();
-      if (sel && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0);
-        range.deleteContents();
-        const frag = range.createContextualFragment(html);
-        range.insertNode(frag);
+    const sel = window.getSelection();
+    // Priorité 1 : restaurer la Range sauvegardée (retour du MediaPicker)
+    if (savedRangeRef.current) {
+      sel?.removeAllRanges();
+      sel?.addRange(savedRangeRef.current);
+      savedRangeRef.current = null;
+    }
+    // Insertion par Range API (fiable Chrome + Firefox + Edge)
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const frag = range.createContextualFragment(html);
+      const last = frag.lastChild;
+      range.insertNode(frag);
+      // Repositionner le curseur après le contenu inséré
+      if (last) {
+        const after = document.createRange();
+        after.setStartAfter(last);
+        after.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(after);
       }
+    } else {
+      // Repli : execCommand
+      document.execCommand('insertHTML', false, html);
     }
     emit();
   };
@@ -328,7 +347,13 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
     { icon: <Quote className="h-4 w-4" />, label: 'Citation', action: () => exec('formatBlock', '<blockquote>') },
     { icon: <ListIcon className="h-4 w-4" />, label: 'Liste à puces', action: () => exec('insertUnorderedList') },
     { icon: <ListOrdered className="h-4 w-4" />, label: 'Liste numérotée', action: () => exec('insertOrderedList') },
-    { icon: <ImagePlus className="h-4 w-4" />, label: 'Insérer une image (médiathèque)', action: () => setPickerOpen(true) },
+    { icon: <ImagePlus className="h-4 w-4" />, label: 'Insérer une image (médiathèque)', action: () => {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount > 0 && ref.current && ref.current.contains(sel.anchorNode)) {
+          savedRangeRef.current = sel.getRangeAt(0).cloneRange();
+        }
+        setPickerOpen(true);
+      } },
     { icon: <Youtube className="h-4 w-4" />, label: 'Insérer une vidéo YouTube', action: addVideo },
     { icon: <Sparkles className="h-4 w-4" />, label: 'Encadré « À retenir »', action: () => insertHtmlAtCursor('<div data-callout="1"><strong>À retenir</strong><br/>Votre message clé…</div><p><br/></p>') },
     { icon: <Minus className="h-4 w-4" />, label: 'Séparateur', action: () => insertHtmlAtCursor('<hr/><p><br/></p>') },
@@ -386,7 +411,8 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
         open={pickerOpen}
         onOpenChange={setPickerOpen}
         onSelect={(m) => {
-          insertHtmlAtCursor(`<figure><img src="${m.url}" alt="${(('alt' in m && m.alt) || m.filename || '').replace(/"/g, '')}" /></figure><p><br/></p>`);
+          const alt = (('alt' in m && m.alt) || m.filename || '').replace(/"/g, '');
+          insertHtmlAtCursor(`<figure><img src="${m.url}" alt="${alt}" /></figure><p><br/></p>`);
           setPickerOpen(false);
         }}
         title="Choisir une image pour l'article"

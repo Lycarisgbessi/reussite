@@ -22,12 +22,6 @@ self.addEventListener('activate', function(event) {
       return Promise.all(toDelete.map(function(k) { return caches.delete(k); }));
     }).then(function() {
       return self.clients.claim();
-    }).then(function() {
-      return self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    }).then(function(clients) {
-      clients.forEach(function(client) {
-        if ('navigate' in client) { client.navigate(client.url); }
-      });
     })
   );
 });
@@ -135,10 +129,13 @@ self.addEventListener('notificationclick', function(event) {
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function(clients) {
       for (var i = 0; i < clients.length; i++) {
-        if ('focus' in clients[i]) {
-          clients[i].navigate(target);
+        if (clients[i].url === target && 'focus' in clients[i]) {
           return clients[i].focus();
         }
+      }
+      // Client.navigate() n'existe pas dans Firefox : focus + openWindow
+      for (var j = 0; j < clients.length; j++) {
+        if ('focus' in clients[j]) { clients[j].focus(); break; }
       }
       return self.clients.openWindow(target);
     })
