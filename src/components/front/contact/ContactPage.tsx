@@ -1,5 +1,6 @@
-import { SocialIcon } from '../SocialIcon';
 'use client';
+
+import { SocialIcon } from '../SocialIcon';
 
 // ═══════════════════════════════════════════════════════════════
 // CONTACT PAGE — formulaire (nom, email, sujet, message) +
