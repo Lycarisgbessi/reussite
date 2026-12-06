@@ -1,5 +1,7 @@
-import { SocialIcon } from './SocialIcon';
 'use client';
+
+import { SocialIcon } from './SocialIcon';
+
 
 import { useEffect, useState } from 'react';
 
