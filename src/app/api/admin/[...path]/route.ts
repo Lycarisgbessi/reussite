@@ -92,6 +92,13 @@ async function fetchArticleFull(id: string) {
 async function handleArticlesList(ctx: Ctx) {
   const { page, limit, skip, take } = getPageParams(ctx.sp, 20);
   const where: Prisma.ArticleWhereInput = {};
+  // CORBEILLE : trash=1 liste les articles supprimés (récupérables),
+  // sinon on masque ceux qui y sont.
+  if (ctx.sp.get('trash') === '1') {
+    where.deletedAt = { not: null };
+  } else {
+    where.deletedAt = null;
+  }
   const status = ctx.sp.get('status');
   if (status) where.status = status.toUpperCase();
   const categoryId = ctx.sp.get('categoryId');
@@ -144,6 +151,7 @@ async function handleArticleCreate(ctx: Ctx) {
     data: {
       slug,
       title,
+      kicker: String(body.kicker ?? ''),
       subtitle: String(body.subtitle ?? ''),
       excerpt: String(body.excerpt ?? ''),
       content: contentStr,
@@ -207,6 +215,7 @@ async function handleArticleUpdate(ctx: Ctx) {
       existing.id,
     );
   }
+  if (body.kicker !== undefined) data.kicker = String(body.kicker);
   if (body.subtitle !== undefined) data.subtitle = String(body.subtitle);
   if (body.excerpt !== undefined) data.excerpt = String(body.excerpt);
   if (body.content !== undefined) {
@@ -280,8 +289,27 @@ async function handleArticleDelete(ctx: Ctx) {
   const id = ctx.seg[1];
   const existing = await db.article.findUnique({ where: { id } });
   if (!existing) throw new HttpError(404, 'Article introuvable.');
-  await db.article.update({ where: { id }, data: { status: 'ARCHIVED' } });
-  logAudit(ctx.user.id, ctx.user.name, 'ARTICLE_DELETE', `Article « ${existing.title} » archivé`);
+  await db.article.update({ where: { id }, data: { deletedAt: new Date() } });
+  logAudit(ctx.user.id, ctx.user.name, 'ARTICLE_DELETE', `Article « ${existing.title} » mis à la corbeille`);
+  return ok({ ok: true });
+}
+
+async function handleArticleRestore(ctx: Ctx) {
+  const id = ctx.seg[1];
+  const existing = await db.article.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, 'Article introuvable.');
+  await db.article.update({ where: { id }, data: { deletedAt: null } });
+  logAudit(ctx.user.id, ctx.user.name, 'ARTICLE_RESTORE', `Article « ${existing.title} » restauré depuis la corbeille`);
+  return ok({ ok: true });
+}
+
+async function handleArticleForceDelete(ctx: Ctx) {
+  const id = ctx.seg[1];
+  const existing = await db.article.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, 'Article introuvable.');
+  await db.articleTag.deleteMany({ where: { articleId: id } }).catch(() => {});
+  await db.article.delete({ where: { id } });
+  logAudit(ctx.user.id, ctx.user.name, 'ARTICLE_FORCE_DELETE', `Article « ${existing.title} » supprimé définitivement`);
   return ok({ ok: true });
 }
 
@@ -295,7 +323,7 @@ async function handleArticleBulk(ctx: Ctx) {
   if (ids.length === 0) throw new HttpError(400, 'Aucun article sélectionné.');
 
   if (action === 'DELETE') {
-    await db.article.deleteMany({ where: { id: { in: ids } } });
+    await db.article.updateMany({ where: { id: { in: ids } }, data: { deletedAt: new Date() } });
   } else {
     const target = action === 'PUBLISH' ? 'PUBLISHED' : 'ARCHIVED';
     for (const id of ids) {
@@ -2448,6 +2476,7 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ path?: stri
 
     switch (root) {
       case 'articles':
+        if (second && third === 'restore') return handleArticleRestore(c);
         if (second && !third) return handleArticleUpdate(c);
         throw new HttpError(404, 'Ressource introuvable.');
       case 'categories':
@@ -2524,6 +2553,7 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ path?: s
 
     switch (root) {
       case 'articles':
+        if (second && third === 'force') return handleArticleForceDelete(c);
         if (second && !third) return handleArticleDelete(c);
         throw new HttpError(404, 'Ressource introuvable.');
       case 'categories':

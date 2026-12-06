@@ -251,6 +251,7 @@ export type ArticleWithRelations = Prisma.ArticleGetPayload<{ include: typeof ar
 export function publishedFilter(): Prisma.ArticleWhereInput {
   return {
     status: 'PUBLISHED',
+    deletedAt: null,
     OR: [{ publishedAt: null }, { publishedAt: { lte: new Date() } }],
   };
 }
@@ -261,6 +262,7 @@ export function serializeArticleSummary(a: ArticleWithRelations): ArticleSummary
   const videoBlock = blocks.find((b): b is Extract<ContentBlock, { type: 'video' }> => b.type === 'video');
   return {
     videoBadge: videoBlock?.youtubeId || null,
+    kicker: a.kicker || '',
     id: a.id,
     slug: a.slug,
     title: a.title,

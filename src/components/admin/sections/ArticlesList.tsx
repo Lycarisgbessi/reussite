@@ -28,7 +28,7 @@ import {
 } from '../ui/helpers';
 import {
   Plus, Search, MoreHorizontal, Pencil, ExternalLink, Copy, Archive,
-  Trash2, UploadCloud, Download, ArchiveRestore, Loader2, Eye, MessageSquare,
+  Trash2, UploadCloud, Download, ArchiveRestore, Loader2, Eye, MessageSquare, RotateCcw,
 } from 'lucide-react';
 
 type AdminArticleRow = ArticleSummary & { scheduledAt?: string | null };
@@ -50,6 +50,7 @@ export function ArticlesList() {
   const debouncedSearch = useDebounced(search, 400);
   const [status, setStatus] = React.useState<string>('all');
   const [categoryId, setCategoryId] = React.useState<string>('all');
+  const [trashMode, setTrashMode] = React.useState(false);
   const [categories, setCategories] = React.useState<Category[]>([]);
   const [selection, setSelection] = React.useState<Set<string>>(new Set());
   const [confirmState, setConfirmState] = React.useState<
@@ -74,6 +75,7 @@ export function ArticlesList() {
         limit: 12,
         status: status !== 'all' ? status : undefined,
         categoryId: categoryId !== 'all' ? categoryId : undefined,
+        trash: trashMode,
         search: debouncedSearch || undefined,
         authorId: isWriter && adminUser ? adminUser.id : undefined,
       });
@@ -88,7 +90,7 @@ export function ArticlesList() {
     } finally {
       setLoading(false);
     }
-  }, [status, categoryId, debouncedSearch, isWriter, adminUser, toast, clearAdminSession]);
+  }, [status, categoryId, trashMode, debouncedSearch, isWriter, adminUser, toast, clearAdminSession]);
 
   React.useEffect(() => { load(1); }, [load]);
 
@@ -259,7 +261,44 @@ export function ArticlesList() {
       key: 'actions',
       header: <span className="sr-only">Actions</span>,
       className: 'w-10',
-      render: (a) => (
+      render: (a) =>
+        trashMode ? (
+          <div className="flex items-center gap-1.5">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 gap-1.5 text-emerald-600 hover:text-emerald-700"
+              onClick={async () => {
+                try {
+                  await adminApi.restoreArticle(a.id);
+                  toast({ title: 'Article restauré', description: `« ${a.title} » est de retour sur le site.` });
+                  load(1);
+                } catch (e) {
+                  toast({ variant: 'destructive', title: 'Erreur', description: e instanceof Error ? e.message : 'Restauration impossible.' });
+                }
+              }}
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Restaurer
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-8 text-destructive hover:text-destructive"
+              onClick={async () => {
+                if (!window.confirm(`Supprimer définitivement « ${a.title} » ? Action irréversible.`)) return;
+                try {
+                  await adminApi.deleteArticleForever(a.id);
+                  toast({ title: 'Supprimé définitivement' });
+                  load(1);
+                } catch (e) {
+                  toast({ variant: 'destructive', title: 'Erreur', description: e instanceof Error ? e.message : 'Suppression impossible.' });
+                }
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        ) : (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions pour ${a.title}`}>
@@ -291,8 +330,8 @@ export function ArticlesList() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      ),
-    },
+        ),
+      },
   ];
 
   return (
@@ -340,6 +379,15 @@ export function ArticlesList() {
           </Button>
           <Button size="sm" onClick={() => navigate('#/admin/editor')}>
             <Plus className="h-4 w-4" /> Nouvel article
+          </Button>
+
+          <Button
+            variant={trashMode ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => { setTrashMode((v) => !v); setSearch(''); }}
+            className="gap-1.5"
+          >
+            <Trash2 className="h-4 w-4" /> {trashMode ? 'Retour aux articles' : 'Corbeille'}
           </Button>
         </div>
       </div>

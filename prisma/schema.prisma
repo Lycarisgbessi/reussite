@@ -61,12 +61,14 @@ model Article {
   id            String           @id @default(cuid())
   slug          String           @unique
   title         String
+  kicker        String           @default("") // surtitre (accroche au-dessus du titre)
   subtitle      String           @default("")
   excerpt       String           @default("")
   content       String           @default("[]")
   coverImage    String           @default("")
   coverCredit   String           @default("")
   status        String           @default("DRAFT") // DRAFT, REVIEW, SCHEDULED, PUBLISHED, ARCHIVED
+  deletedAt     DateTime?        // corbeille : date de suppression réversible
   authorId      String
   author        AdminUser        @relation(fields: [authorId], references: [id])
   categoryId    String

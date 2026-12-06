@@ -245,6 +245,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
 
   // Champs principaux
   const [title, setTitle] = React.useState('');
+  const [kicker, setKicker] = React.useState('');
   const [subtitle, setSubtitle] = React.useState('');
   const [excerpt, setExcerpt] = React.useState('');
   const [slug, setSlug] = React.useState('');
@@ -540,6 +541,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
     try {
       const payload = {
         title: title.trim(),
+        kicker: kicker.trim(),
         slug: slug || slugify(title),
         subtitle,
         excerpt,
@@ -750,6 +752,13 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
           </details>
 
           <input
+            value={kicker}
+            onChange={(e) => { setKicker(e.target.value); setDirty(true); }}
+            placeholder="Surtitre… (ex : Économie minière · Guinée)"
+            aria-label="Surtitre de l’article"
+            className="w-full bg-transparent text-[12px] font-bold uppercase tracking-[0.18em] text-primary outline-none placeholder:text-muted-foreground/40"
+          />
+          <input
             value={title}
             onChange={(e) => handleTitleChange(e.target.value)}
             placeholder="Titre de l’article…"
@@ -770,7 +779,7 @@ export function ArticleEditor({ articleId }: { articleId?: string }) {
               onChange={(e) => { setExcerpt(e.target.value); setDirty(true); }}
               placeholder="Résumé en 2-3 phrases, affiché en tête d’article et repris dans les partages (distinct du sous-titre)."
               aria-label="Chapeau de l’article"
-              className="min-h-16 border-none bg-transparent text-sm leading-relaxed focus-visible:ring-0"
+              className="min-h-16 border-none bg-transparent text-sm font-semibold italic leading-relaxed focus-visible:ring-0"
             />
           </div>
 

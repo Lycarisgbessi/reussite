@@ -72,6 +72,8 @@ export interface ArticleAuthor {
 export interface ArticleSummary {
   /** YouTube ID de la 1re vidéo du contenu (badge d'aperçu au hero). */
   videoBadge?: string | null;
+  /** Surtitre (accroche au-dessus du titre). */
+  kicker?: string;
   id: string;
   slug: string;
   title: string;

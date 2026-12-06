@@ -200,6 +200,11 @@ export function ArticlePage({ slug }: { slug: string }) {
             color={article.category?.color}
             className="mb-3"
           />
+          {article.kicker ? (
+            <p className="mb-2 text-[12px] font-bold uppercase tracking-[0.18em] text-primary">
+              {article.kicker}
+            </p>
+          ) : null}
           <h1 className="font-editorial text-2xl font-bold leading-tight sm:text-3xl lg:text-4xl lg:leading-[1.15]">
             {article.title}
           </h1>

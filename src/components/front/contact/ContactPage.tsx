@@ -1,3 +1,4 @@
+import { SocialIcon } from '../SocialIcon';
 'use client';
 
 // ═══════════════════════════════════════════════════════════════
@@ -232,16 +233,17 @@ export function ContactPage() {
               <>
                 <p className="eyebrow mb-3 mt-6 text-primary">{t('contact.followUs')}</p>
                 <div className="flex gap-2">
-                  {socials.map(({ key, url, Icon, label }) => (
+{socials.map(({ key, url, label }) => (
                     <a
                       key={key}
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={label}
-                      className="flex size-10 items-center justify-center rounded-full border bg-card transition-colors hover:bg-primary hover:text-primary-foreground"
+                      title={label}
+                      className="flex size-9 items-center justify-center rounded-lg border text-muted-foreground transition-all duration-200 hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-white"
                     >
-                      <Icon className="size-4" />
+                      <SocialIcon brand={key} className="size-4" />
                     </a>
                   ))}
                 </div>

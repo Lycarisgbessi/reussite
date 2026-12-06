@@ -412,7 +412,14 @@ function sanitizePastedHtml(html: string): string {
   doc.querySelectorAll('h1').forEach((n) => renameTag(n, 'h2'));
   doc.querySelectorAll('h4, h5, h6').forEach((n) => renameTag(n, 'h3'));
 
-  return doc.body.innerHTML;
+  let out = doc.body.innerHTML;
+  // ── Anti-saccadé : les <br> au MILIEU d'une phrase (retours à la
+  // ligne durs des PDF/emails) sont fusionnés en espace ; seuls les
+  // <br> en fin de phrase/paragraphe sont conservés.
+  out = out.replace(/<br\s*\/?>\s*(?=[a-zà-öø-ÿÀ-ɏ«"“'(])/gi, ' ');
+  // Doubles espaces introduits par la fusion
+  out = out.replace(/ {2,}/g, ' ');
+  return out;
 }
 
 

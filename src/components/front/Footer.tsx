@@ -1,3 +1,4 @@
+import { SocialIcon } from './SocialIcon';
 'use client';
 
 // ═══════════════════════════════════════════════════════════════
@@ -113,16 +114,17 @@ export function Footer() {
               {settings?.footerAbout || t('footer.aboutDefault')}
             </p>
             <div className="mt-4 flex gap-2">
-              {socials.map(({ key, url, Icon, label }) => (
+              {socials.map(({ key, url, label }) => (
                 <a
                   key={key}
                   href={url}
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label={label}
-                  className="flex size-8 items-center justify-center rounded-full border border-white/15 transition-colors hover:border-primary hover:bg-primary hover:text-white"
+                  title={label}
+                  className="flex size-9 items-center justify-center rounded-lg border border-white/15 text-neutral-300 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary hover:bg-primary hover:text-white"
                 >
-                  <Icon className="size-3.5" />
+                  <SocialIcon brand={key} className="size-4" />
                 </a>
               ))}
             </div>

@@ -284,8 +284,18 @@ async function handleHomepage(sp: URLSearchParams) {
     })),
   );
 
+  // À LA UNE AUTO : les articles marqués d'abord, puis remplissage avec
+  // les plus récents publiés — balayage continu des plus récents au plus anciens.
+  const featuredIds = new Set(featuredRaw.map((a) => a.id));
+  const fillRaw = latestRaw.filter((a) => !featuredIds.has(a.id));
+  const mergedFeaturedRaw = [...featuredRaw, ...fillRaw]
+    .sort(
+      (a, b) =>
+        (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0),
+    )
+    .slice(0, 6);
   const [featured, latest, popularT, latestVideos, latestPodcasts] = await Promise.all([
-    applyTranslations(featuredRaw.map(serializeArticleSummary), 'article', lang),
+    applyTranslations(mergedFeaturedRaw.map(serializeArticleSummary), 'article', lang),
     applyTranslations(latestRaw.map(serializeArticleSummary), 'article', lang),
     applyTranslations(popular.map(serializeArticleSummary), 'article', lang),
     applyTranslations(videos.map(serializeVideo), 'video', lang),

@@ -1,3 +1,4 @@
+import { SocialIcon } from './SocialIcon';
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -130,7 +131,7 @@ export function Header() {  const bootstrap = useMagazineStore((s) => s.bootstra
             {/* Réseaux sociaux — très visibles, pilotés depuis Réglages */}
             {socials.length > 0 ? (
               <span className="mr-1.5 hidden items-center gap-0.5 sm:flex" aria-label="Réseaux sociaux">
-                {socials.map(({ key, url, Icon, label }) => (
+                {socials.map(({ key, url, label }) => (
                   <a
                     key={key}
                     href={url}
@@ -138,12 +139,12 @@ export function Header() {  const bootstrap = useMagazineStore((s) => s.bootstra
                     rel="noopener noreferrer"
                     aria-label={label}
                     title={label}
-                    className="flex size-6.5 items-center justify-center rounded-full text-white transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/20 hover:text-white"
+                    className="flex size-7 items-center justify-center rounded-md text-white/90 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white hover:text-primary hover:shadow-md"
                   >
-                    <Icon className="size-3.5" fill="currentColor" strokeWidth={0} aria-hidden="true" />
+                    <SocialIcon brand={key} className="size-[17px]" />
                   </a>
                 ))}
-                <span className="mx-1 h-3.5 w-px bg-white/15" aria-hidden="true" />
+                <span className="mx-1.5 h-3.5 w-px bg-white/15" aria-hidden="true" />
               </span>
             ) : null}
 

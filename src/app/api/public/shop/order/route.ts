@@ -8,6 +8,7 @@ import {
   clientLimitKey, handleRouteError, HttpError, isValidEmail, ok, rateLimit, readBody,
 } from '@/lib/server/utils';
 import { createGatewayPayment, djomyConfigured } from '@/lib/server/djomy';
+import { loadSettings } from '@/lib/server/utils';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -125,6 +126,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Instructions Mobile Money depuis les RÉGLAGES du site (contacts synchronisés)
+    const settings = await loadSettings();
+    const phones = [settings.contactPhone, settings.contactPhone2, settings.contactPhone3]
+      .map((x) => (x || '').trim()).filter(Boolean);
+    const networkNames = ['Orange Money', 'MTN MoMo', 'Autre réseau'];
+    const mobileMoney = phones.map((number, i) => ({ network: networkNames[i] || `Ligne ${i + 1}`, number }));
+
     return ok({
       order: {
         orderNumber: order.orderNumber,
@@ -139,10 +147,7 @@ export async function POST(req: NextRequest) {
       // Instructions de paiement (validation par la rédaction ; prêt pour
       // brancher CinetPay/Stripe : remplacer ce bloc par un appel provider).
       instructions: {
-        mobileMoney: [
-          { network: 'Orange Money', number: '628 20 98 66' },
-          { network: 'MTN MoMo', number: '622 85 70 35' },
-        ],
+        mobileMoney,
         bankTransfer: 'Coordonnées bancaires communiquées par email après la commande.',
         steps: [
           'Réglez le montant exact via le moyen choisi.',

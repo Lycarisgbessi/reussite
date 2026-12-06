@@ -70,7 +70,7 @@ export const publicApi = {
 
   articles: (params: {
     category?: string; tag?: string; search?: string; page?: number;
-    limit?: number; sort?: 'RECENT' | 'POPULAR' | 'AZ'; exclude?: string;
+    limit?: number; trash?: boolean; sort?: 'RECENT' | 'POPULAR' | 'AZ'; exclude?: string;
   }) => request<ArticlesResponse>(`/api/public/articles${qs(params)}`),
 
   article: (slug: string) => request<{ article: ArticleFull; related: ArticleSummary[]; approvedComments: PublicComment[] }>(`/api/public/articles/${slug}`),
@@ -200,12 +200,14 @@ export const adminApi = {
   auditLogs: (page?: number) => request<PaginatedResponse<AuditLogItem>>(`/api/admin/audit-logs${qs({ page })}`),
 
   // Articles
-  articles: (params: { page?: number; limit?: number; status?: string; search?: string; categoryId?: string; authorId?: string } = {}) =>
+  articles: (params: { page?: number; limit?: number; status?: string; search?: string; categoryId?: string; authorId?: string; trash?: boolean } = {}) =>
     request<PaginatedResponse<ArticleSummary & { scheduledAt?: string | null; seoTitle?: string; seoDescription?: string }>>(`/api/admin/articles${qs(params)}`),
   article: (id: string) => request<{ article: ArticleFull }>(`/api/admin/articles/${id}`),
   createArticle: (data: ArticlePayload) => request<{ article: ArticleFull }>('/api/admin/articles', { method: 'POST', body: JSON.stringify(data) }),
   updateArticle: (id: string, data: Partial<ArticlePayload>) => request<{ article: ArticleFull }>(`/api/admin/articles/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteArticle: (id: string) => request<{ ok: boolean }>(`/api/admin/articles/${id}`, { method: 'DELETE' }),
+  restoreArticle: (id: string) => request<{ ok: boolean }>(`/api/admin/articles/${id}/restore`, { method: 'PUT' }),
+  deleteArticleForever: (id: string) => request<{ ok: boolean }>(`/api/admin/articles/${id}/force`, { method: 'DELETE' }),
   articleVersions: (id: string) => request<{ versions: ArticleVersion[] }>(`/api/admin/articles/${id}/versions`),
   restoreVersion: (id: string, versionId: string) => request<{ article: ArticleFull }>(`/api/admin/articles/${id}/versions`, { method: 'POST', body: JSON.stringify({ versionId }) }),
   bulkArticles: (action: 'PUBLISH' | 'ARCHIVE' | 'DELETE', ids: string[]) =>
@@ -441,6 +443,7 @@ export interface PaginatedResponse<T> { items: T[]; total: number; page: number;
 
 // ─── Payload création/édition article ──────────────────────────
 export interface ArticlePayload {
+  kicker?: string;
   title: string;
   slug?: string;
   subtitle: string;
