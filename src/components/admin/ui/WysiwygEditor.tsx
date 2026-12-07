@@ -103,8 +103,107 @@ export function blocksToEditorHtml(blocks: ContentBlock[]): string {
   return parts.join('') || '<p><br/></p>';
 }
 
+/** CORBEILLE DOM : dé-imbrique les blocs collés dans des <p> hôtes.
+ * Après un collage, les navigateurs peuvent imbriquer h2/p/ul DANS le
+ * paragraphe hôte (HTML invalide) : cette fonction les extrait en
+ * blocs frères et enveloppe le texte orphelin en paragraphes. */
+function normalizeEditorDom(root: HTMLElement): void {
+  const BLOCK = new Set([
+    'P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'BLOCKQUOTE',
+    'TABLE', 'HR', 'FIGURE',
+  ]);
+
+  const splitIfNested = (el: Element): boolean => {
+    const hasBlock = Array.from(el.children).some((c) => BLOCK.has(c.tagName));
+    if (!hasBlock) return false;
+    const frag = document.createDocumentFragment();
+    let buf: Node[] = [];
+    const flushBuf = () => {
+      if (buf.length === 0) return;
+      const np = document.createElement('p');
+      np.append(...buf);
+      frag.appendChild(np);
+      buf = [];
+    };
+    Array.from(el.childNodes).forEach((n) => {
+      if (n.nodeType === Node.ELEMENT_NODE && BLOCK.has((n as Element).tagName)) {
+        flushBuf();
+        frag.appendChild(n.cloneNode(true));
+      } else {
+        buf.push(n);
+      }
+    });
+    flushBuf();
+    el.replaceWith(frag);
+    return true;
+  };
+
+  let pass = 0;
+  let changed = true;
+  while (changed && pass < 12) {
+    changed = false;
+    pass += 1;
+
+    // a) <p>/<h*>/<blockquote> contenant des blocs → scinder
+    root.querySelectorAll('p, h1, h2, h3, h4, h5, h6, blockquote').forEach((el) => {
+      if (splitIfNested(el)) changed = true;
+    });
+
+    // b) <div> : déballer (les blocs remontent, l'inline devient <p>)
+    root.querySelectorAll('div').forEach((d) => {
+      const frag = document.createDocumentFragment();
+      if (Array.from(d.children).some((c) => BLOCK.has(c.tagName))) {
+        Array.from(d.childNodes).forEach((n) => {
+          if (n.nodeType === Node.ELEMENT_NODE && BLOCK.has((n as Element).tagName)) {
+            frag.appendChild(n.cloneNode(true));
+          } else {
+            const np = document.createElement('p');
+            np.append(...(n.nodeType === Node.TEXT_NODE
+              ? [document.createTextNode(n.textContent || '')]
+              : [n.cloneNode(true)]));
+            frag.appendChild(np);
+          }
+        });
+      } else {
+        const np = document.createElement('p');
+        np.append(...Array.from(d.childNodes));
+        frag.appendChild(np);
+      }
+      d.replaceWith(frag);
+      changed = true;
+    });
+
+    // c) <img> orphelins au niveau racine → envelopper en figure
+    Array.from(root.childNodes).forEach((n) => {
+      if (n.nodeType === Node.ELEMENT_NODE && (n as Element).tagName === 'IMG') {
+        const img = n as HTMLImageElement;
+        const fig = document.createElement('figure');
+        fig.appendChild(img.cloneNode(true));
+        n.replaceWith(fig);
+        changed = true;
+      }
+    });
+
+    // d) <li> orphelins → envelopper en <ul>
+    const strayLi = Array.from(root.children).find((c) => c.tagName === 'LI');
+    if (strayLi) {
+      const ul = document.createElement('ul');
+      let sibling: Element | null = strayLi;
+      while (sibling && sibling.tagName === 'LI') {
+        const next = sibling.nextElementSibling;
+        ul.appendChild(sibling);
+        sibling = next;
+      }
+      root.insertBefore(ul, strayLi);
+      changed = true;
+    }
+  }
+}
+
 /** DOM de l'éditeur → ContentBlock[] (à chaque frappe). */
 function editorDomToBlocks(root: HTMLElement): ContentBlock[] {
+  // Auto-réparation : dé-imbriquer les blocs collés avant conversion
+  normalizeEditorDom(root);
   const blocks: ContentBlock[] = [];
 
   const inlineHtml = (el: Element): string => {
