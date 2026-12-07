@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MediaPicker } from './MediaPicker';
+import { sanitizePastedHtml, dataUriToBlob } from './pasteSanitizer';
 import { adminApi } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import type { ContentBlock } from '@/lib/types';
@@ -281,157 +282,6 @@ function editorDomToBlocks(root: HTMLElement): ContentBlock[] {
 // ─── Composant ──────────────────────────────────────────────────
 
 
-/** Sanitize le HTML collé (Word, web) : ne garde que la mise en forme
- * réelle (titres, gras, italique, souligné, listes, liens, images http,
- * citations) et supprime TOUT le reste (spans, styles, classes, fonds
- * de couleur, commentaires Word). Préservation fidèle du formatage. */
-function sanitizePastedHtml(html: string): string {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  // Jeter le préambule Word / scripts / styles
-  doc.querySelectorAll('style, script, meta, link, title, noscript').forEach((n) => n.remove());
-
-  const ALLOWED_INLINE = new Set(['STRONG', 'EM', 'U', 'S', 'A', 'BR', 'MARK', 'IMG']);
-
-  const clean = (root: ParentNode) => {
-    // 0. Commentaires conditionnels Word
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
-    const comments: Node[] = [];
-    while (walker.nextNode()) comments.push(walker.currentNode);
-    comments.forEach((c) => c.parentNode?.removeChild(c));
-
-    // 0bis. Spans stylés Word (font-weight / font-style / text-decoration)
-    // → convertis en balises sémantiques AVANT déballage (sinon perdu)
-    root.querySelectorAll('span[style]').forEach((n) => {
-      const style = (n.getAttribute('style') || '').toLowerCase();
-      const fw = /font-weight\s*:\s*(bold|[6-9]\d{2})/.test(style);
-      const fi = /font-style\s*:\s*italic/.test(style);
-      const tu = /text-decoration[^;"]*underline/.test(style);
-      const tl = /text-decoration[^;"]*line-through/.test(style);
-      if (fw || fi || tu || tl) {
-        let inner = n.innerHTML;
-        if (fw) inner = `<strong>${inner}</strong>`;
-        if (fi) inner = `<em>${inner}</em>`;
-        if (tu) inner = `<u>${inner}</u>`;
-        if (tl) inner = `<s>${inner}</s>`;
-        const wrap = doc.createElement('span');
-        wrap.innerHTML = inner;
-        n.replaceWith(wrap);
-      }
-    });
-
-    // 0ter. Puces textuelles (• / - / *) en paragraphes → vraies listes
-    root.querySelectorAll('p').forEach((p) => {
-      const t = (p.textContent || '').trim();
-      if (/^\s*[•·▪◦]\s+/.test(t) || /^\s*-\s+\S/.test(t)) {
-        const li = doc.createElement('li');
-        li.innerHTML = p.innerHTML.replace(/^\s*[•·▪◦-]\s*/, '');
-        p.replaceWith(li);
-      }
-    });
-    // Grouper les li consécutifs en <ul>
-    let guard = 0;
-    while (guard < 20) {
-      guard += 1;
-      const li = Array.from(root.children).find(
-        (c) => c.tagName === 'LI' && (!c.previousElementSibling || c.previousElementSibling.tagName !== 'LI'),
-      );
-      if (!li) break;
-      const ul = doc.createElement('ul');
-      li.parentNode?.insertBefore(ul, li);
-      let sibling: Element | null = li;
-      while (sibling && sibling.tagName === 'LI') {
-        const next: Element | null = sibling.nextElementSibling;
-        ul.appendChild(sibling);
-        sibling = next;
-      }
-    }
-
-    // 1. Normaliser b/i/strike → strong/em/s
-    root.querySelectorAll('b').forEach((n) => {
-      const s = document.createElement('strong');
-      s.innerHTML = n.innerHTML;
-      n.replaceWith(s);
-    });
-    root.querySelectorAll('i').forEach((n) => {
-      const s = document.createElement('em');
-      s.innerHTML = n.innerHTML;
-      n.replaceWith(s);
-    });
-    root.querySelectorAll('strike, del').forEach((n) => {
-      const s = document.createElement('s');
-      s.innerHTML = n.innerHTML;
-      n.replaceWith(s);
-    });
-    // 2. Déballer les conteneurs non autorisés (span, font, div inline, o:p…)
-    const UNWRAP = new Set(['SPAN', 'FONT', 'O:P', 'SECTION', 'ARTICLE', 'ASIDE', 'NOBR', 'SMALL', 'BIG', 'LABEL']);
-    let pass = 0;
-    while (pass < 5) {
-      let changed = false;
-      root.querySelectorAll('*').forEach((n) => {
-        const tag = n.tagName;
-        const isBlockOk = ['P', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'BLOCKQUOTE', 'FIGURE', 'FIGCAPTION', 'HR', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH'].includes(tag);
-        const isInlineOk = ALLOWED_INLINE.has(tag);
-        if (!isBlockOk && !isInlineOk) {
-          if (UNWRAP.has(tag) || !isInlineOk) {
-            n.replaceWith(...Array.from(n.childNodes));
-            changed = true;
-          }
-        }
-      });
-      if (!changed) break;
-      pass++;
-    }
-    // 3. Purger les attributs (styles, classes, lang…)
-    root.querySelectorAll('*').forEach((n) => {
-      const tag = n.tagName;
-      Array.from(n.attributes).forEach((attr) => {
-        if (tag === 'A' && attr.name === 'href') {
-          if (!/^(https?:\/\/|#)/i.test(attr.value)) n.replaceWith(...Array.from(n.childNodes));
-          return;
-        }
-        if (tag === 'IMG' && (attr.name === 'src' || attr.name === 'alt')) {
-          // data: (images Word) conservées ici — uploadées vers Cloudinary ensuite
-          return;
-        }
-        n.removeAttribute(attr.name);
-      });
-      if (tag === 'A') {
-        n.setAttribute('rel', 'noopener noreferrer');
-        n.setAttribute('target', '_blank');
-      }
-    });
-  };
-  clean(doc.body);
-
-  // 4. H1 → H2, H4-H6 → H3 (tagName est read-only : on remplace)
-  const renameTag = (n: Element, tag: string) => {
-    const rep = doc.createElement(tag);
-    rep.innerHTML = n.innerHTML;
-    n.replaceWith(rep);
-  };
-  doc.querySelectorAll('h1').forEach((n) => renameTag(n, 'h2'));
-  doc.querySelectorAll('h4, h5, h6').forEach((n) => renameTag(n, 'h3'));
-
-  let out = doc.body.innerHTML;
-  // ── Anti-saccadé : les <br> au MILIEU d'une phrase (retours à la
-  // ligne durs des PDF/emails) sont fusionnés en espace ; seuls les
-  // <br> en fin de phrase/paragraphe sont conservés.
-  out = out.replace(/<br\s*\/?>\s*(?=[a-zà-öø-ÿÀ-ɏ«"“'(])/gi, ' ');
-  // Doubles espaces introduits par la fusion
-  out = out.replace(/ {2,}/g, ' ');
-  return out;
-}
-
-
-/** data:image URI → Blob (pour upload Cloudinary des images collées). */
-function dataUriToBlob(dataUri: string): Blob {
-  const b64 = dataUri.split(',')[1] || '';
-  const mime = (dataUri.match(/data:([^;]+)/) || [])[1] || 'image/png';
-  const bin = atob(b64);
-  const arr = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-  return new Blob([arr], { type: mime });
-}
 
 interface WysiwygEditorProps {
   blocks: ContentBlock[];
@@ -683,11 +533,24 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
         onMouseUp={refreshMarks}
         onFocus={refreshMarks}
         onPaste={async (e) => {
-          // Collage fidèle : sanitise le HTML de Word/web en gardant la
-          // mise en forme RÉELLE (gras, italique, titres, listes, liens,
-          // images) — fonds/surlignages parasites supprimés.
+          // Collage fidèle : HTML de Word/web sanitisé (mise en forme
+          // réelle conservée), texte brut structuré en paragraphes.
           const html = e.clipboardData.getData('text/html');
-          if (!html) return; // texte simple : comportement natif
+          if (!html) {
+            // Texte SANS HTML (notepad, email brut…) : structurer
+            const text = e.clipboardData.getData('text/plain');
+            if (!text || !text.includes('\n')) return;
+            e.preventDefault();
+            const esc = (t: string) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const built = text
+              .split('\n\n')
+              .map((para) =>
+                `<p>${para.split('\n').map(esc).join('<br/>') || '<br/>'}</p>`,
+              )
+              .join('');
+            insertHtmlAtCursor(built);
+            return;
+          }
           e.preventDefault();
 
           // Sauvegarder la sélection AVANT tout travail asynchrone
@@ -699,9 +562,9 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
           let clean = sanitizePastedHtml(html);
 
           // Images embarquées Word (data:) → upload Cloudinary → URL publique
-          const dataImgs = Array.from(clean.matchAll(/src="(data:image\/[^;]+;base64,[^"]+)"/g));
+          const dataImgs = Array.from(clean.matchAll(/src="(data:image\/\S?;base64,[^"]+)"/g));
           if (dataImgs.length > 0) {
-            toast({ title: `Import de ${dataImgs.length} image(s) du presse-papiers…`, duration: 8000 } as never);
+            toast({ title: `Import de ${dataImgs.length} image(s) du presse-papiers…`, duration: 8000 });
             for (const d of dataImgs) {
               try {
                 const blob = dataUriToBlob(d[1]);
@@ -709,7 +572,6 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
                 const { url } = await adminApi.uploadPdf(file);
                 clean = clean.split(d[1]).join(url);
               } catch {
-                // image non transférable : retirée proprement
                 clean = clean.replace(/<img[^>]*src="data:[^"]*"[^>]*>/g, '');
               }
             }
