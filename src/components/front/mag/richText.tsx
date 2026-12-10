@@ -26,11 +26,11 @@ function htmlInlineToMarkers(text: string): string {
   if (!cleaned.includes('<')) return cleaned;
   let t = cleaned;
   t = t.replace(/<a[^>]*href="(https?:\/\/[^"\s]+|#[^"\s]*)"[^>]*>([\s\S]*?)<\/a>/gi, (_m, href, txt) => `[${txt}](${href})`);
-  t = t.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/>/gi, (_m, _t, txt) => `**${txt}**`);
-  t = t.replace(/<(em|i)[^>]*>([\s\S]*?)<\/>/gi, (_m, _t, txt) => `*${txt}*`);
+  t = t.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, txt) => `**${txt}**`);
+  t = t.replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, txt) => `*${txt}*`);
   t = t.replace(/<u[^>]*>([\s\S]*?)<\/u>/gi, (_m, txt) => `__${txt}__`);
   t = t.replace(/<mark[^>]*>([\s\S]*?)<\/mark>/gi, (_m, txt) => `==${txt}==`);
-  t = t.replace(/<(s|strike|del)[^>]*>([\s\S]*?)<\/>/gi, (_m, _t, txt) => `~~${txt}~~`);
+  t = t.replace(/<(s|strike|del)[^>]*>([\s\S]*?)<\/\1>/gi, (_m, _t, txt) => `~~${txt}~~`);
   t = t.replace(/<br\s*\/?>/gi, '\n');
   t = t.replace(/<[^>]+>/g, '');
   return t;
