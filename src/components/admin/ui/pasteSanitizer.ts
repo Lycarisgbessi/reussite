@@ -1,5 +1,24 @@
 // Sanitize le HTML collé (Word, web, Docs, emails…) et NORMALISE la
 // structure en blocs propres : fidélité maximale au document copié.
+
+/** ANTI-SACCADÉ — fusionne les <br> au milieu d'une phrase (artefact
+ * des copies PDF/Word où chaque ligne visuelle devenait un retour dur).
+ * Un <br> est conservé uniquement s'il clôt une phrase (précédé de
+ * ponctuation finale . ! ? ; : … ») ou s'il est doublé (paragraphe).
+ * Sinon il est fusionné en espace, même si une majuscule suit.
+ * Utilisé au collage ET à l'enregistrement de l'éditeur. */
+export function flowHtml(html: string): string {
+  if (!html || (!html.includes('<br') && !html.includes('<Br') && !html.includes('<BR'))) return html;
+  return html
+    // 1) Saut SIMPLE avec phrase en cours avant lui → fusion
+    .replace(/([^\s.!?:;…»])[ \t]*<[bB][rR]\s*\/?>(?![\s]*<[bB][rR])[ \t]*/g, '$1 ')
+    // 2) Saut suivi d'une minuscule → fusion aussi
+    //    (sans /i dans la lookahead : un saut avant une MAJUSCULE qui
+    //     clôt une phrase reste un vrai retour à la ligne)
+    .replace(/<[bB][rR]\s*\/?>\s*(?=[a-zà-öø-ÿ\u0100-\u024f«"“'(])/g, ' ')
+    .replace(/ {2,}/g, ' ');
+}
+
 export function sanitizePastedHtml(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html');
 
@@ -142,11 +161,7 @@ export function sanitizePastedHtml(html: string): string {
       const paras = splitInlineOnDoubleBr(tmp);
       paras.forEach((p) => {
         // Anti-saccadé : fusionner les <br> au milieu d'une phrase
-        p.innerHTML = p.innerHTML
-          // (sans /i : un saut avant une MAJUSCULE = nouvelle phrase voulue,
-          //  il doit rester un vrai retour à la ligne)
-          .replace(/<[bB][rR]\s*\/?>\s*(?=[a-zà-öø-ÿ\u0100-\u024f«"“'(])/g, ' ')
-          .replace(/ {2,}/g, ' ');
+        p.innerHTML = flowHtml(p.innerHTML);
         // Garder le paragraphe s'il a du contenu OU s'il est un espace volontaire
         const hasContent = p.textContent?.trim() || p.querySelector('img, a');
         if (hasContent || (p.childNodes.length > 0 && p.innerHTML.includes('<br'))) {

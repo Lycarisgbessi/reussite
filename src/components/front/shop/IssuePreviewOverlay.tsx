@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { SmartImage } from '../mag/SmartImage';
+import { flowText } from '../mag/richText';
 import { cn } from '@/lib/utils';
 import { publicApi } from '@/lib/api';
 import type { ShopIssue } from './ShopPage';
@@ -271,7 +272,7 @@ export function IssuePreviewOverlay({ issue, onClose, onBuy }: Props) {
                 Dans ce numéro
               </h3>
               <p className="text-xs leading-relaxed text-white/80 whitespace-pre-line line-clamp-6">
-                {currentIssue.description || 'Sommaire, grands entretiens, dossiers d’investigation et analyses économiques.'}
+                {flowText(currentIssue.description || 'Sommaire, grands entretiens, dossiers d’investigation et analyses économiques.')}
               </p>
             </div>
 

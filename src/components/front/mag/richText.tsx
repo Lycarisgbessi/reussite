@@ -37,15 +37,27 @@ function htmlInlineToMarkers(text: string): string {
 }
 
 /** Convertit un texte balisé en React nodes. */
+/** ANTI-SACCADÉ — fusionne les sauts de ligne au MILIEU d'une phrase
+ * (artefact des copies PDF/Word où chaque ligne visuelle devenait un
+ * retour dur). Un saut est conservé uniquement s'il clôt une phrase
+ * (précédé de ponctuation finale . ! ? ; : … ») ou s'il ouvre un vrai
+ * paragraphe (double saut). Sinon il est fusionné en espace, même si
+ * une majuscule ou un nom propre suit. Exporté pour TOUS les rendus de
+ * texte utilisateur : articles, pages statiques, vidéos, boutique. */
+export function flowText(text: string): string {
+  if (!text || !text.includes('\n')) return text;
+  return text
+    // 1) Saut SIMPLE avec phrase en cours avant lui → fusion
+    .replace(/([^\s.!?:;…»])[ \t]*\n(?!\n)[ \t]*/g, '$1 ')
+    // 2) Saut suivi d'une minuscule (ou d'une mise en forme sur
+    //    minuscule) → fusion aussi (ponctuation finale atypique).
+    .replace(/\n(?=[*_~=«"“'(\[]*[a-zà-öø-ÿ\u0100-\u024f«"“'(])/g, ' ');
+}
+
 export function renderInline(text: string): React.ReactNode {
   if (!text) return null;
   text = htmlInlineToMarkers(text);
-  // ANTI-SACCADÉ : un saut de ligne suivi d'une minuscule (éventuellement
-  // derrière une mise en forme) = continuation de phrase — artefact des
-  // copies PDF/Word où chaque ligne visuelle était devenue un retour dur.
-  // Fusionné en espace ; les sauts avant une majuscule ou une ponctuation
-  // (vraies nouvelles phrases / lignes voulues) sont conservés.
-  text = text.replace(/\n(?=[*_~=«"“'(\[]*[a-zà-öø-ÿ\u0100-\u024f«"“'(])/g, ' ');
+  text = flowText(text);
   const nodes: React.ReactNode[] = [];
   let last = 0;
   let key = 0;

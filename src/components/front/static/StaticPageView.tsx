@@ -12,6 +12,7 @@ import type { ContentBlock, StaticPageItem } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { PageSkeleton } from '../mag/Skeletons';
 import { BlocksRenderer } from '../article/BlocksRenderer';
+import { flowText } from '../mag/richText';
 import { fluentToBlocks } from '@/lib/admin/fluentContent';
 import { SmartImage } from '../mag/SmartImage';
 import { formatFrDate } from '../mag/helpers';
@@ -112,7 +113,7 @@ export function StaticPageView({ slug }: { slug: string }) {
             .filter(Boolean)
             .map((p, i) => (
               <p key={i} className="whitespace-pre-line">
-                {p}
+                {flowText(p)}
               </p>
             ))}
         </div>

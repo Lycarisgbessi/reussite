@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { MediaPicker } from './MediaPicker';
-import { sanitizePastedHtml, dataUriToBlob } from './pasteSanitizer';
+import { sanitizePastedHtml, dataUriToBlob, flowHtml } from './pasteSanitizer';
 import { adminApi } from '@/lib/api';
 import { useToast } from '@/hooks/use-toast';
 import type { ContentBlock } from '@/lib/types';
@@ -255,10 +255,9 @@ function editorDomToBlocks(root: HTMLElement): ContentBlock[] {
       .replace(/&amp;lt;br&amp;gt;/gi, ' ')
       .replace(/&lt;br\s*\/?&gt;/gi, ' ')
       .replace(/&amp;amp;/gi, '&');
-    // ANTI-SACCADÉ : les <br> au milieu d'une phrase (sauts durs hérités
-    // d'une copie PDF/Word) fusionnent en espace à l'enregistrement ;
-    // les sauts avant une majuscule / ponctuation restent de vrais retours.
-    html = html.replace(/<[bB][rR]\s*\/?>\s*(?=[a-zà-öø-ÿ\u0100-\u024f«"“'(])/g, ' ');
+    // ANTI-SACCADÉ : fusion des <br> en milieu de phrase (sauts durs
+    // hérités d'une copie PDF/Word) ; les sauts légitimes sont gardés.
+    html = flowHtml(html);
     return html.replace(/\u00a0/g, ' ').replace(/ {2,}/g, ' ').trim();
   };
 
@@ -652,9 +651,7 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
               )
               .join('');
             // Anti-saccadé : fusionner les retours durs au milieu d'une phrase
-            insertHtmlAtCursor(
-              built.replace(/<[bB][rR]\s*\/?>\s*(?=[a-zà-öø-ÿ\u0100-\u024f«"“'(])/g, ' '),
-            );
+            insertHtmlAtCursor(flowHtml(built));
             return;
           }
           e.preventDefault();

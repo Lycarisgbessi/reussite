@@ -13,6 +13,7 @@ import { useI18n, useFormatDate } from '@/lib/i18n';
 import { Button } from '@/components/ui/button';
 import type { VideoItem } from '@/lib/types';
 import { SmartImage } from '../mag/SmartImage';
+import { flowText } from '../mag/richText';
 import { formatViews } from '../mag/helpers';
 
 export function VideoPage({ id }: { id: string }) {
@@ -129,7 +130,7 @@ export function VideoPage({ id }: { id: string }) {
 
             {video.description ? (
               <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-foreground/90">
-                {video.description}
+                {flowText(video.description || '')}
               </p>
             ) : null}
           </div>
