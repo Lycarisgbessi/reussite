@@ -45,7 +45,11 @@ function htmlInlineToMarkers(text: string): string {
  * une majuscule ou un nom propre suit. Exporté pour TOUS les rendus de
  * texte utilisateur : articles, pages statiques, vidéos, boutique. */
 export function flowText(text: string): string {
-  if (!text || !text.includes('\n')) return text;
+  if (!text) return text;
+  // Normaliser d'abord les fins de ligne Windows (CRLF) : le \r masque
+  // sinon le caractère précédent pour les règles de fusion.
+  text = text.replace(/\r\n?/g, '\n');
+  if (!text.includes('\n')) return text;
   return text
     // 1) Saut SIMPLE avec phrase en cours avant lui → fusion
     .replace(/([^\s.!?:;…»])[ \t]*\n(?!\n)[ \t]*/g, '$1 ')

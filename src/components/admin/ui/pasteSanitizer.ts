@@ -8,7 +8,10 @@
  * Sinon il est fusionné en espace, même si une majuscule suit.
  * Utilisé au collage ET à l'enregistrement de l'éditeur. */
 export function flowHtml(html: string): string {
-  if (!html || (!html.includes('<br') && !html.includes('<Br') && !html.includes('<BR'))) return html;
+  if (!html) return html;
+  // Normaliser d'abord les fins de ligne Windows (CRLF)
+  html = html.replace(/\r\n?/g, '\n');
+  if (!html.includes('<br')) return html;
   return html
     // 1) Saut SIMPLE avec phrase en cours avant lui → fusion
     .replace(/([^\s.!?:;…»])[ \t]*<[bB][rR]\s*\/?>(?![\s]*<[bB][rR])[ \t]*/g, '$1 ')
