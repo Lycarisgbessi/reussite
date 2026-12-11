@@ -255,6 +255,10 @@ function editorDomToBlocks(root: HTMLElement): ContentBlock[] {
       .replace(/&amp;lt;br&amp;gt;/gi, ' ')
       .replace(/&lt;br\s*\/?&gt;/gi, ' ')
       .replace(/&amp;amp;/gi, '&');
+    // ANTI-SACCADÉ : les <br> au milieu d'une phrase (sauts durs hérités
+    // d'une copie PDF/Word) fusionnent en espace à l'enregistrement ;
+    // les sauts avant une majuscule / ponctuation restent de vrais retours.
+    html = html.replace(/<[bB][rR]\s*\/?>\s*(?=[a-zà-öø-ÿ\u0100-\u024f«"“'(])/g, ' ');
     return html.replace(/\u00a0/g, ' ').replace(/ {2,}/g, ' ').trim();
   };
 
@@ -647,7 +651,10 @@ export function WysiwygEditor({ blocks, onChange }: WysiwygEditorProps) {
                 `<p>${para.split('\n').map(esc).join('<br/>') || '<br/>'}</p>`,
               )
               .join('');
-            insertHtmlAtCursor(built);
+            // Anti-saccadé : fusionner les retours durs au milieu d'une phrase
+            insertHtmlAtCursor(
+              built.replace(/<[bB][rR]\s*\/?>\s*(?=[a-zà-öø-ÿ\u0100-\u024f«"“'(])/g, ' '),
+            );
             return;
           }
           e.preventDefault();

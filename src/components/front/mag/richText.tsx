@@ -40,6 +40,12 @@ function htmlInlineToMarkers(text: string): string {
 export function renderInline(text: string): React.ReactNode {
   if (!text) return null;
   text = htmlInlineToMarkers(text);
+  // ANTI-SACCADÉ : un saut de ligne suivi d'une minuscule (éventuellement
+  // derrière une mise en forme) = continuation de phrase — artefact des
+  // copies PDF/Word où chaque ligne visuelle était devenue un retour dur.
+  // Fusionné en espace ; les sauts avant une majuscule ou une ponctuation
+  // (vraies nouvelles phrases / lignes voulues) sont conservés.
+  text = text.replace(/\n(?=[*_~=«"“'(\[]*[a-zà-öø-ÿ\u0100-\u024f«"“'(])/g, ' ');
   const nodes: React.ReactNode[] = [];
   let last = 0;
   let key = 0;

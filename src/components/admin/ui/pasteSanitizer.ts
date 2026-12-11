@@ -143,7 +143,9 @@ export function sanitizePastedHtml(html: string): string {
       paras.forEach((p) => {
         // Anti-saccadé : fusionner les <br> au milieu d'une phrase
         p.innerHTML = p.innerHTML
-          .replace(/<br\s*\/?>\s*(?=[a-zà-öø-ÿ\u0100-\u024f«"“'(])/gi, ' ')
+          // (sans /i : un saut avant une MAJUSCULE = nouvelle phrase voulue,
+          //  il doit rester un vrai retour à la ligne)
+          .replace(/<[bB][rR]\s*\/?>\s*(?=[a-zà-öø-ÿ\u0100-\u024f«"“'(])/g, ' ')
           .replace(/ {2,}/g, ' ');
         // Garder le paragraphe s'il a du contenu OU s'il est un espace volontaire
         const hasContent = p.textContent?.trim() || p.querySelector('img, a');
