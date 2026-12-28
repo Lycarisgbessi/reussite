@@ -54,3 +54,7 @@ server.log
 /skills/
 .vercel
 .env*
+
+# État local des hooks (ne jamais versionner)
+.mimosa/
+tmp-test/
