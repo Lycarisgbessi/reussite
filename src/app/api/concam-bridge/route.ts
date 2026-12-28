@@ -10,7 +10,7 @@ import { NextRequest, NextResponse } from 'next/server';
  * Clé : variable d'environnement CONCAM_API_KEY.
  * ════════════════════════════════════════════════════════════════════
  */
-const CONCAM_API_URL = 'https://concam-gestion.vercel.app';
+const CONCAM_API_URL = 'https://concam-gestion-mu.vercel.app';
 const CONCAM_API_KEY = process.env.CONCAM_API_KEY || '';
 const SITE_ID = 'reussite';
 
