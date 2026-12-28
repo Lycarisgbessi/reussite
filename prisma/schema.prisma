@@ -437,6 +437,31 @@ model Order {
   @@index([status, createdAt])
 }
 
+// ─── Commandes de services (guichet Contact → rédaction) ───────
+// Demande précise d'un service : rédaction d'article, parution
+// magazine, bannière publicitaire, interview, communiqué…
+// `extras` (JSON) porte les champs contextuels du service choisi
+// (thème, nb de mots, numéro cible, emplacement bannière réel…).
+model ServiceRequest {
+  id          String   @id @default(cuid())
+  reference   String   @unique // DS-2026-0001
+  serviceType String // ARTICLE | MAGAZINE_FEATURE | BANNER_AD | INTERVIEW | PRESS_RELEASE | COVERAGE | CUSTOM
+  status      String   @default("NEW") // NEW | IN_REVIEW | QUOTED | IN_PROGRESS | DELIVERED | CANCELLED
+  fullName    String
+  email       String
+  phone       String   @default("")
+  company     String   @default("")
+  budget      String   @default("") // tranche budgétaire choisie
+  deadline    String   @default("") // échéance souhaitée (date libre)
+  details     String   @default("") // description libre du besoin
+  extras      String   @default("{}") // JSON contextualisé par service
+  adminNotes  String   @default("")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([status, createdAt])
+}
+
 // ─── Pages statiques (À propos…) & Équipe ──────────────────────
 model Page {
   id        String   @id @default(cuid())

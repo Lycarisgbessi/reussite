@@ -29,6 +29,7 @@ import { UsersAdmin } from './sections/UsersAdmin';
 import { SettingsAdmin } from './sections/SettingsAdmin';
 import { AnalyticsAdmin } from './sections/AnalyticsAdmin';
 import { AuditLogsAdmin } from './sections/AuditLogsAdmin';
+import { ServiceRequestsAdmin } from './sections/ServiceRequestsAdmin';
 import type { AdminRole } from '@/lib/types';
 import { ShieldAlert } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
@@ -42,7 +43,7 @@ const ROLE_SECTIONS: Record<AdminRole, string[]> = {
   ],
   WRITER: ['overview', 'articles', 'editor', 'media'],
   COMMUNITY_MANAGER: ['overview', 'comments', 'newsletter', 'analytics'],
-  AD_MANAGER: ['overview', 'ads', 'analytics'],
+  AD_MANAGER: ['overview', 'ads', 'services', 'analytics'],
 };
 
 export function roleAllowed(role: AdminRole | undefined, section: string): boolean {
@@ -70,6 +71,7 @@ export const SECTION_TITLES: Record<string, string> = {
   comments: 'Commentaires',
   newsletter: 'Newsletter',
   ads: 'Régie publicitaire',
+  services: 'Demandes de service',
   users: 'Utilisateurs',
   settings: 'Réglages du site',
   audit: 'Journal d’audit',
@@ -150,6 +152,7 @@ export default function AdminApp() {
       case 'comments': return <CommentsAdmin />;
       case 'newsletter': return <NewsletterAdmin />;
       case 'ads': return <AdsAdmin />;
+      case 'services': return <ServiceRequestsAdmin />;
       case 'users': return <UsersAdmin />;
       case 'settings': return <SettingsAdmin />;
       case 'audit': return <AuditLogsAdmin />;

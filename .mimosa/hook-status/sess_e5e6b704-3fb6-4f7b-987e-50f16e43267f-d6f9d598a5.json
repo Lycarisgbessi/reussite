@@ -1,0 +1,14 @@
+{
+  "schemaVersion": "mimosa-hook-status/v1",
+  "recordedAt": "2026-12-26T13:48:56.994Z",
+  "sessionId": "sess_e5e6b704-3fb6-4f7b-987e-50f16e43267f",
+  "event": "PostToolUse",
+  "toolName": "Edit",
+  "file": "src/components/front/contact/ServiceOrderForm.tsx",
+  "outcome": "clear",
+  "coverage": "complete",
+  "findingCount": 0,
+  "durationMs": 36,
+  "hostState": "hook_complete",
+  "reportHint": ".mimosa/reports/"
+}

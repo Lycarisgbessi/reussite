@@ -2169,6 +2169,65 @@ async function handleShopOrderStatus(ctx: Ctx) {
   return ok({ order: { id: updated.id, orderNumber: updated.orderNumber, status: updated.status } });
 }
 
+// ─── Demandes de service (guichet Contact → rédaction) ────────
+async function handleServiceRequestsList(ctx: Ctx) {
+  const status = ctx.sp.get('status');
+  const where: Prisma.ServiceRequestWhereInput = status ? { status: status.toUpperCase() } : {};
+  const rows = await db.serviceRequest.findMany({
+    where,
+    orderBy: { createdAt: 'desc' },
+    take: 200,
+  });
+  return ok({
+    requests: rows.map((r) => ({
+      id: r.id,
+      reference: r.reference,
+      serviceType: r.serviceType,
+      status: r.status,
+      fullName: r.fullName,
+      email: r.email,
+      phone: r.phone,
+      company: r.company,
+      budget: r.budget,
+      deadline: r.deadline,
+      details: r.details,
+      extras: r.extras,
+      adminNotes: r.adminNotes,
+      createdAt: r.createdAt.toISOString(),
+    })),
+  });
+}
+
+async function handleServiceRequestUpdate(ctx: Ctx) {
+  const id = ctx.seg[2];
+  const body = await readBody<{ status?: string; adminNotes?: string }>(ctx.req);
+  const data: { status?: string; adminNotes?: string } = {};
+  if (body.status !== undefined) {
+    const status = String(body.status).toUpperCase();
+    if (!['NEW', 'IN_REVIEW', 'QUOTED', 'IN_PROGRESS', 'DELIVERED', 'CANCELLED'].includes(status)) {
+      throw new HttpError(400, 'Statut invalide.');
+    }
+    data.status = status;
+  }
+  if (body.adminNotes !== undefined) data.adminNotes = String(body.adminNotes).slice(0, 4000);
+  const existing = await db.serviceRequest.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, 'Demande introuvable.');
+  const updated = await db.serviceRequest.update({ where: { id }, data });
+  if (data.status && data.status !== existing.status) {
+    logAudit(ctx.user.id, ctx.user.name, 'SERVICE_STATUS', `Demande ${updated.reference} → ${data.status}`);
+  }
+  return ok({ request: { id: updated.id, reference: updated.reference, status: updated.status, adminNotes: updated.adminNotes } });
+}
+
+async function handleServiceRequestDelete(ctx: Ctx) {
+  const id = ctx.seg[1];
+  const existing = await db.serviceRequest.findUnique({ where: { id } });
+  if (!existing) throw new HttpError(404, 'Demande introuvable.');
+  await db.serviceRequest.delete({ where: { id } });
+  logAudit(ctx.user.id, ctx.user.name, 'SERVICE_DELETE', `Demande ${existing.reference} supprimée`);
+  return ok({ ok: true });
+}
+
 // ─── Envoi manuel de notification push (back-office) ──────────
 async function handlePushSend(ctx: Ctx) {
   const body = await readBody<{ title?: string; body?: string; url?: string }>(ctx.req);
@@ -2386,6 +2445,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ path?: stri
         if (second === 'plans') return handleShopPlansList();
         if (second === 'orders') return handleShopOrdersList(c);
         throw new HttpError(404, 'Ressource introuvable.');
+      case 'services':
+        return handleServiceRequestsList(c);
       case 'export':
         return handleExport(c);
       default:
@@ -2538,6 +2599,9 @@ export async function PUT(req: NextRequest, ctx: { params: Promise<{ path?: stri
         if (second === 'plans' && third) return handleShopPlanUpdate(c);
         if (second === 'orders' && third) return handleShopOrderStatus(c);
         throw new HttpError(404, 'Ressource introuvable.');
+      case 'services':
+        if (second && third) return handleServiceRequestUpdate(c);
+        throw new HttpError(404, 'Ressource introuvable.');
       default:
         return jsonError(404, 'Ressource introuvable.');
     }
@@ -2603,6 +2667,9 @@ export async function DELETE(req: NextRequest, ctx: { params: Promise<{ path?: s
       case 'shop':
         if (second === 'issues' && third) return handleShopIssueDelete(c);
         if (second === 'plans' && third) return handleShopPlanDelete(c);
+        throw new HttpError(404, 'Ressource introuvable.');
+      case 'services':
+        if (second) return handleServiceRequestDelete(c);
         throw new HttpError(404, 'Ressource introuvable.');
       default:
         return jsonError(404, 'Ressource introuvable.');

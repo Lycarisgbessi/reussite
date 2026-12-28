@@ -39,6 +39,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { contactHref, isValidEmail } from '../mag/helpers';
+import { ServiceOrderForm } from './ServiceOrderForm';
 
 const SUBJECT_KEYS = [
   'contact.subject.info',
@@ -57,6 +58,8 @@ export function ContactPage() {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  // Onglet du guichet : message libre ou commande de service précis
+  const [tab, setTab] = useState<'message' | 'service'>('message');
 
   // Titre, accroche, sujets et carte — pilotés depuis Réglages → Contact
   const introTitle = settings?.contactIntroTitle || 'Contactez la rédaction';
@@ -129,7 +132,33 @@ export function ContactPage() {
       <div className="grid gap-8 lg:grid-cols-5">
         {/* Formulaire */}
         <Card className="p-6 sm:p-8 lg:col-span-3">
-          {sent ? (
+          {/* Onglets : message libre / commande de service */}
+          <div className="mb-6 grid grid-cols-2 gap-2 rounded-full border border-border bg-muted/40 p-1.5" role="tablist" aria-label={t('contact.eyebrow')}>
+            <button
+              type="button" role="tab" aria-selected={tab === 'message'}
+              onClick={() => setTab('message')}
+              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-full text-sm font-semibold transition-all ${
+                tab === 'message' ? 'bg-primary text-white shadow' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Mail className="size-4" aria-hidden="true" />
+              {t('contact.tabs.message')}
+            </button>
+            <button
+              type="button" role="tab" aria-selected={tab === 'service'}
+              onClick={() => setTab('service')}
+              className={`flex min-h-[40px] items-center justify-center gap-2 rounded-full text-sm font-semibold transition-all ${
+                tab === 'service' ? 'bg-primary text-white shadow' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Megaphone className="size-4" aria-hidden="true" />
+              {t('contact.tabs.service')}
+            </button>
+          </div>
+
+          {tab === 'service' ? (
+            <ServiceOrderForm />
+          ) : sent ? (
             <div className="flex flex-col items-center gap-4 py-12 text-center">
               <CheckCircle2 className="size-14 text-primary" aria-hidden="true" />
               <p className="font-editorial text-xl font-bold">{t('contact.receivedTitle')}</p>

@@ -81,7 +81,10 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: 'Publicité',
-    items: [{ key: 'ads', label: 'Régie publicitaire', icon: Megaphone }],
+    items: [
+      { key: 'ads', label: 'Régie publicitaire', icon: Megaphone },
+      { key: 'services', label: 'Demandes de service', icon: Newspaper },
+    ],
   },
   {
     label: 'Système',

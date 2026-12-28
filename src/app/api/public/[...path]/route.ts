@@ -781,6 +781,26 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ path?: stri
         break;
       }
 
+      case 'service-options': {
+        // GET /service-options — options RÉELLES du site pour le
+        // formulaire de commande : emplacements bannières actifs
+        // (avec leurs formats) + numéros du magazine en ligne.
+        const [placements, issues] = await Promise.all([
+          db.adPlacement.findMany({
+            where: { active: true },
+            orderBy: { label: 'asc' },
+            select: { key: true, label: true, format: true },
+          }),
+          db.magazineIssue.findMany({
+            where: { published: true },
+            orderBy: [{ sortOrder: 'asc' }, { issueNumber: 'desc' }],
+            take: 12,
+            select: { id: true, title: true, issueNumber: true },
+          }),
+        ]);
+        return ok({ placements, issues });
+      }
+
       default:
         break;
     }
@@ -887,6 +907,47 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ path?: str
         });
         await db.analyticsEvent.create({ data: { type: 'CONTACT', path: 'contact', meta } });
         return ok({ ok: true, message: 'Votre message a bien été envoyé. Notre équipe vous répondra rapidement.' });
+      }
+
+      // POST /service-requests — guichet « Commander un service »
+      case 'service-requests': {
+        if (!rateLimit(ipKey('service'), 8)) return jsonError(429, 'Trop de tentatives, réessayez dans une minute.');
+        const body = await readBody<Record<string, unknown>>(req);
+        // Honeypot anti-robots : champ caché qui doit rester vide
+        if (String(body.website || '').trim()) return ok({ ok: true, reference: '' });
+        const missing = requireFields(body as Record<string, unknown>, ['serviceType', 'fullName', 'email', 'details']);
+        if (missing) throw new HttpError(400, missing);
+        if (!isValidEmail(String(body.email))) throw new HttpError(400, 'Adresse email invalide.');
+        const SERVICE_TYPES = ['ARTICLE', 'MAGAZINE_FEATURE', 'BANNER_AD', 'INTERVIEW', 'PRESS_RELEASE', 'COVERAGE', 'CUSTOM'];
+        const serviceType = String(body.serviceType);
+        if (!SERVICE_TYPES.includes(serviceType)) throw new HttpError(400, 'Type de service invalide.');
+        // Référence unique DS-<année>-<compteur>
+        const year = new Date().getFullYear();
+        let reference = `DS-${year}-0001`;
+        for (let attempt = 0; attempt < 6; attempt++) {
+          const count = await db.serviceRequest.count();
+          reference = `DS-${year}-${String(count + 1).padStart(4, '0')}`;
+          const exists = await db.serviceRequest.findUnique({ where: { reference }, select: { id: true } });
+          if (!exists) break;
+        }
+        const created = await db.serviceRequest.create({
+          data: {
+            reference,
+            serviceType,
+            fullName: String(body.fullName).slice(0, 120),
+            email: String(body.email).slice(0, 160),
+            phone: String(body.phone || '').slice(0, 40),
+            company: String(body.company || '').slice(0, 160),
+            budget: String(body.budget || '').slice(0, 60),
+            deadline: String(body.deadline || '').slice(0, 40),
+            details: String(body.details).slice(0, 4000),
+            extras: String(body.extras || '{}').slice(0, 2000),
+          },
+        });
+        void db.analyticsEvent
+          .create({ data: { type: 'SERVICE_REQUEST', path: serviceType, meta: JSON.stringify({ reference, email: created.email }) } })
+          .catch(() => {});
+        return ok({ ok: true, reference: created.reference });
       }
 
       // POST /ads/:campaignId/click

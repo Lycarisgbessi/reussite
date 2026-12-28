@@ -104,6 +104,16 @@ export const publicApi = {
   contact: (data: { name: string; email: string; subject: string; message: string }) =>
     request<{ ok: boolean; message: string }>('/api/public/contact', { method: 'POST', body: JSON.stringify(data) }),
 
+  // ─── Guichet « Commander un service » (page Contact) ───
+  serviceOptions: () =>
+    request<{ placements: { key: string; label: string; format: string }[]; issues: { id: string; title: string; issueNumber: number }[] }>(
+      '/api/public/service-options',
+    ),
+  requestService: (data: {
+    serviceType: string; fullName: string; email: string; phone?: string; company?: string;
+    budget?: string; deadline?: string; details: string; extras?: string; website?: string;
+  }) => request<{ ok: boolean; reference: string }>('/api/public/service-requests', { method: 'POST', body: JSON.stringify(data) }),
+
   ad: (placement: string, category?: string) => request<{ banner: AdBanner | null }>(`/api/public/ads${qs({ placement, category })}`),
   /** Plusieurs créas distinctes pour un emplacement (rotation animée). */
   adMany: (placement: string, category?: string, count = 4) =>
@@ -164,6 +174,14 @@ export interface ShopIssue {
 export interface ShopPlan {
   id: string; name: string; description: string; durationMonths: number; issuesCount: number;
   priceCfa: number; priceEur: number; perks: string[];
+}
+
+/** Demande de service (guichet « Commander un service » du Contact). */
+export interface ServiceRequestRow {
+  id: string; reference: string; serviceType: string; status: string;
+  fullName: string; email: string; phone: string; company: string;
+  budget: string; deadline: string; details: string; extras: string;
+  adminNotes: string; createdAt: string;
 }
 
 export interface PaginatedVideos { items: VideoItem[]; total: number; page: number; totalPages: number }
@@ -423,6 +441,12 @@ export const adminApi = {
   shopDeletePlan: (id: string) => request<{ ok: boolean }>(`/api/admin/shop/plans/${id}`, { method: 'DELETE' }),
   shopOrders: (params: { status?: string } = {}) => request<{ orders: import('./shopTypes').AdminOrder[] }>(`/api/admin/shop/orders${qs(params)}`),
   shopOrderStatus: (id: string, status: string) => request<{ order: unknown }>(`/api/admin/shop/orders/${id}`, { method: 'PUT', body: JSON.stringify({ status }) }),
+
+  // ─── Demandes de service (guichet Contact) ───
+  serviceRequests: (params: { status?: string } = {}) => request<{ requests: ServiceRequestRow[] }>(`/api/admin/services${qs(params)}`),
+  serviceRequestUpdate: (id: string, data: { status?: string; adminNotes?: string }) =>
+    request<{ request: { id: string; reference: string; status: string; adminNotes: string } }>(`/api/admin/services/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  serviceRequestDelete: (id: string) => request<{ ok: boolean }>(`/api/admin/services/${id}`, { method: 'DELETE' }),
 
   // Traductions (correction manuelle / re-traduction)
   translations: (entityType: string, entityId: string) =>
