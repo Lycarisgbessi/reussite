@@ -13,11 +13,13 @@ const nextConfig: NextConfig = {
       },
     ];
   },
-  output: "standalone",
+  // Pas de output:"standalone" : inutile sur Vercel et, avec Next 16 +
+  // Turbopack, produisait un déploiement sans table de routage (404 sur
+  // toutes les routes, fonctions jamais invoquées).
   // Binaires natifs / gros modules côté serveur uniquement
   serverExternalPackages: ["@napi-rs/canvas", "pdfjs-dist"],
   // Le « fake worker » Node de pdf.js est importé au runtime par
-  // chemin absolu : il doit exister dans le bundle standalone.
+  // chemin absolu : il doit exister dans le bundle des fonctions.
   outputFileTracingIncludes: {
     "/api/admin/**": ["./node_modules/pdfjs-dist/legacy/build/**"],
   },
