@@ -7,6 +7,7 @@
 import type { NextRequest } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { db } from '@/lib/db';
+import { transmettreCommandeConcam } from '@/lib/concam-bridge';
 import {
   articleInclude, clientLimitKey, contentToText, getPageParams, handleRouteError, HttpError,
   isValidEmail, jsonError, matchesSearch, ok, publishedFilter, rateLimit, readBody, requireFields,
@@ -947,6 +948,29 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ path?: str
         void db.analyticsEvent
           .create({ data: { type: 'SERVICE_REQUEST', path: serviceType, meta: JSON.stringify({ reference, email: created.email }) } })
           .catch(() => {});
+        // Pont CONCAM Gestion : la commande de service part vers l'unité Média-Presse
+        // du logiciel de gestion. Jamais bloquant pour le visiteur.
+        const LIBELLES_SERVICES: Record<string, string> = {
+          ARTICLE: 'Article — Réussite Magazine',
+          MAGAZINE_FEATURE: 'Aux pages du magazine',
+          BANNER_AD: 'Bannière publicitaire (site web)',
+          INTERVIEW: 'Interview / portrait',
+          PRESS_RELEASE: 'Communiqué de presse',
+          COVERAGE: 'Couverture d\u2019événement',
+          CUSTOM: 'Demande sur mesure',
+        };
+        void transmettreCommandeConcam({
+          service: LIBELLES_SERVICES[serviceType] || serviceType,
+          clientNom: String(body.company || '').trim()
+            ? `${String(body.fullName)} (${String(body.company).slice(0, 80)})`
+            : String(body.fullName),
+          clientEmail: String(body.email || ''),
+          clientTel: String(body.phone || ''),
+          montant: Number(String(body.budget || '').replace(/[^\d.]/g, '')) || 0,
+          details: [`Réf. site : ${created.reference}`, body.deadline ? `Échéance : ${String(body.deadline)}` : null, String(body.details).slice(0, 300)]
+            .filter(Boolean)
+            .join(' · '),
+        }).catch(() => {});
         return ok({ ok: true, reference: created.reference });
       }
 
