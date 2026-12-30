@@ -949,7 +949,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ path?: str
           .create({ data: { type: 'SERVICE_REQUEST', path: serviceType, meta: JSON.stringify({ reference, email: created.email }) } })
           .catch(() => {});
         // Pont CONCAM Gestion : la commande de service part vers l'unité Média-Presse
-        // du logiciel de gestion. Jamais bloquant pour le visiteur.
+        // du logiciel de gestion. On ATTEND la transmission (courte) avant de répondre :
+        // sur Vercel, une promesse non attendue après le return est gelée avec la fonction.
         const LIBELLES_SERVICES: Record<string, string> = {
           ARTICLE: 'Article — Réussite Magazine',
           MAGAZINE_FEATURE: 'Aux pages du magazine',
@@ -959,7 +960,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ path?: str
           COVERAGE: 'Couverture d\u2019événement',
           CUSTOM: 'Demande sur mesure',
         };
-        void transmettreCommandeConcam({
+        await transmettreCommandeConcam({
           service: LIBELLES_SERVICES[serviceType] || serviceType,
           clientNom: String(body.company || '').trim()
             ? `${String(body.fullName)} (${String(body.company).slice(0, 80)})`
